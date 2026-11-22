@@ -24,6 +24,7 @@ from aiac.tasks.week_02 import day_03 as day_08
 from aiac.tasks.week_02 import day_04 as day_09
 from aiac.tasks.week_02 import day_05 as day_10
 from aiac.tasks.week_03 import day_01 as day_11
+from aiac.tasks.week_03 import day_02 as day_12
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -69,9 +70,16 @@ def task_page(
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
+    personalization = None
     if (task.week, task.day) == (3, 1):
         try:
             memory = day_11.read()
+        except HistoryError as exc:
+            error = error or str(exc)
+            status_code = 409
+    if (task.week, task.day) == (3, 2):
+        try:
+            personalization = day_12.read()
         except HistoryError as exc:
             error = error or str(exc)
             status_code = 409
@@ -99,11 +107,16 @@ def task_page(
             if (task.week, task.day) == (2, 5)
             else "week_03_day_01.html"
             if (task.week, task.day) == (3, 1)
+            else "week_03_day_02.html"
+            if (task.week, task.day) == (3, 2)
             else "task.html"
         ),
         context={
             "task": task,
             "memory": memory,
+            "personalization": personalization,
+            "profile_labels": day_12.LABELS,
+            "personalization_prompt_limit": day_12.MAX_QUESTION,
             "memory_layers": day_11.LABELS,
             "memory_prompt_limit": day_11.MAX_PROMPT_CHARS,
             "description": markdown.render(description),
@@ -156,7 +169,7 @@ def task_page(
             ),
         },
         status_code=status_code,
-        headers={"Cache-Control": "no-store"} if (task.week, task.day) == (3, 1) else None,
+        headers={"Cache-Control": "no-store"} if task.week == 3 and task.day in (1, 2) else None,
     )
 
 
@@ -228,6 +241,69 @@ async def day_11_memory(
         )
         return task_page(request, task, settings, prompt=prompt, error=str(exc), status_code=status)
     return RedirectResponse(task.url, status_code=303)
+
+
+def personalization_error(
+    request: Request, settings: Settings, exc: Exception, *, prompt: str = ""
+) -> HTMLResponse:
+    status = 409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+    return task_page(
+        request, get_task(3, 2), settings, prompt=prompt, error=str(exc), status_code=status
+    )
+
+
+@app.post("/weeks/3/days/2/ask")
+async def day_12_ask(
+    request: Request,
+    profile_id: Annotated[day_12.ProfileId, Form()],
+    mode: Annotated[day_12.Mode, Form()],
+    prompt: Annotated[str, Form()] = "",
+) -> Response:
+    settings = Settings()
+    try:
+        await day_12.ask(profile_id, mode, prompt, settings)
+    except (HistoryError, ValueError, ModelError) as exc:
+        return personalization_error(request, settings, exc, prompt=prompt)
+    return RedirectResponse(get_task(3, 2).url, status_code=303)
+
+
+@app.post("/weeks/3/days/2/preferences")
+def day_12_preferences(
+    request: Request,
+    profile_id: Annotated[day_12.ProfileId, Form()],
+    length: Annotated[day_12.Length, Form()],
+    code: Annotated[day_12.Code, Form()],
+    tone: Annotated[day_12.Tone, Form()],
+    constraints: Annotated[str, Form()] = "",
+) -> Response:
+    settings = Settings()
+    try:
+        if len(constraints) > 500:
+            raise ValueError("Ограничения профиля должны занимать не более 500 символов.")
+        day_12.update_profile(
+            profile_id,
+            day_12.Preferences(
+                length=length, code=code, tone=tone, constraints=constraints.strip()
+            ),
+        )
+    except (HistoryError, ValueError) as exc:
+        return personalization_error(request, settings, exc)
+    return RedirectResponse(get_task(3, 2).url, status_code=303)
+
+
+@app.post("/weeks/3/days/2/grade")
+def day_12_grade(
+    request: Request,
+    profile_id: Annotated[day_12.ProfileId, Form()],
+    observation_id: Annotated[str, Form()],
+    mark: Annotated[bool, Form()],
+) -> Response:
+    settings = Settings()
+    try:
+        day_12.grade(profile_id, observation_id, mark)
+    except (HistoryError, ValueError) as exc:
+        return personalization_error(request, settings, exc)
+    return RedirectResponse(get_task(3, 2).url, status_code=303)
 
 
 @app.post("/weeks/1/days/2/plan")

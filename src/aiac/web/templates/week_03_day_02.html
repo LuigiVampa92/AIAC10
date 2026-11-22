@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 3 · День 12 · Персонализация ассистента</h1>
+<article>{{ description | safe }}</article>
+{% if personalization is not none %}
+<section>
+  <h2>Запрос к ассистенту</h2>
+  <p>Режим {{ mode }}{% if model %} · Модель {{ model }}{% endif %}</p>
+  <form method="post" action="{{ task.url }}/ask" data-async-task>
+    <label for="profile-selection">Профиль</label>
+    <select id="profile-selection" name="profile_id">
+      {% for profile_id, label in profile_labels.items() %}
+      <option value="{{ profile_id }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+    <label for="personalization-mode">Сценарий</label>
+    <select id="personalization-mode" name="mode">
+      <option value="dialogue">Диалог с обновлением предпочтений</option>
+      <option value="comparison">Сравнение профилей</option>
+      <option value="series">Серия из десяти вопросов</option>
+    </select>
+    <label for="personalization-prompt">Сообщение (до {{ personalization_prompt_limit }} символов)</label>
+    <textarea id="personalization-prompt" name="prompt" required rows="4">{{ prompt }}</textarea>
+    <button type="submit">Отправить</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <label for="personalization-progress">Ожидаем ответ модели…</label>
+    <progress id="personalization-progress"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+{% endif %}
+<div id="task-result" aria-live="polite" aria-atomic="false">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if personalization is not none %}
+{% set lengths = {"brief": "Кратко", "detailed": "Подробно"} %}
+{% set codes = {"with": "С кодом", "without": "Без кода"} %}
+{% set tones = {"formal": "Формально (вы)", "informal": "Неформально (ты)"} %}
+{% macro describe(prefs) %}
+{{ lengths[prefs.length] }} · {{ codes[prefs.code] }} · {{ tones[prefs.tone] }}{% if prefs.constraints %} · {{ prefs.constraints }}{% endif %}
+{% endmacro %}
+{% macro answers(row) %}
+  <p>{{ row.model }} · {{ describe(row.preferences) }}</p>
+  <pre>{{ row.answer }}</pre>
+{% endmacro %}
+{% macro grade(row, profile_id) %}
+  <p>Оценка: {{ "соблюдено" if row.grade is sameas true else "нарушено" if row.grade is sameas false else "ожидает оценки" }}</p>
+  <form method="post" action="{{ task.url }}/grade">
+    <input type="hidden" name="profile_id" value="{{ profile_id }}">
+    <input type="hidden" name="observation_id" value="{{ row.id }}">
+    <button type="submit" name="mark" value="true">Соблюдено</button>
+    <button type="submit" name="mark" value="false">Нарушено</button>
+  </form>
+{% endmacro %}
+{% if personalization.latest %}
+<section>
+  <h2>Последний ответ</h2>
+  <p>{{ personalization.latest.question }}</p>
+  {{ answers(personalization.latest) }}
+</section>
+{% endif %}
+<section>
+  <h2>Профили</h2>
+  <p>Для обновления из диалога сформулируйте постоянное предпочтение, например «Отныне обращайся ко мне на ты».</p>
+  {% for profile_id, profile in personalization.profiles.items() %}
+  <details>
+    <summary>{{ profile_labels[profile_id] }} · {{ describe(profile.preferences) }}</summary>
+    <form method="post" action="{{ task.url }}/preferences">
+      <input type="hidden" name="profile_id" value="{{ profile_id }}">
+      {% for field, label, options in [("length", "Длина", lengths), ("code", "Код", codes), ("tone", "Тон", tones)] %}
+      <label for="{{ profile_id }}-{{ field }}">{{ label }}</label>
+      <select id="{{ profile_id }}-{{ field }}" name="{{ field }}">
+        {% for key, caption in options.items() %}
+        <option value="{{ key }}" {% if profile.preferences[field] == key %}selected{% endif %}>{{ caption }}</option>
+        {% endfor %}
+      </select>
+      {% endfor %}
+      <label for="{{ profile_id }}-constraints">Дополнительные ограничения</label>
+      <textarea id="{{ profile_id }}-constraints" name="constraints" rows="2" maxlength="500">{{ profile.preferences.constraints }}</textarea>
+      <button type="submit">Сохранить предпочтения</button>
+    </form>
+    {% if profile.history %}
+    <h3>Недавний диалог</h3>
+    {% for item in profile.history %}
+    <p><strong>{{ "Вы" if item.role == "user" else "Ассистент" }}</strong></p>
+    <pre>{{ item.content }}</pre>
+    {% endfor %}
+    {% endif %}
+  </details>
+  {% endfor %}
+</section>
+<section>
+  <h2>Сравнение профилей</h2>
+  <p>Отправьте один и тот же вопрос обоим профилям. Оцените длину, наличие кода, обращение и дополнительные ограничения. «Соблюдено» означает, что соблюдены все применимые предпочтения.</p>
+  {% for question, group in personalization.comparisons.items() | reverse %}
+  {% set rows = group.values() | list %}
+  {% set passed = rows | selectattr("grade", "sameas", true) | list | length %}
+  {% set failed = rows | selectattr("grade", "sameas", false) | list | length %}
+  <details {% if loop.first %}open{% endif %}>
+    <summary>{{ question }} · Соблюдено {{ passed }} из {{ passed + failed }} оценённых · Получено {{ rows | length }} из {{ profile_labels | length }}</summary>
+    {% for profile_id, row in group.items() %}
+    <h3>{{ profile_labels[profile_id] }}</h3>
+    {{ answers(row) }}
+    {{ grade(row, profile_id) }}
+    {% endfor %}
+  </details>
+  {% else %}<p>Ответов для сравнения пока нет.</p>{% endfor %}
+</section>
+<section>
+  <h2>Устойчивость предпочтений</h2>
+  <p>Задайте десять вопросов подряд одному профилю в режиме серии. Для всей серии используются предпочтения на момент первого ответа.</p>
+  {% for profile_id, profile in personalization.profiles.items() %}
+  {% set score = namespace(first=none, pending=false, graded=0) %}
+  {% for row in profile.series %}
+    {% if row.grade is none and score.first is none %}{% set score.pending = true %}{% endif %}
+    {% if row.grade is sameas false and score.first is none %}{% set score.first = loop.index %}{% endif %}
+    {% if row.grade is not none %}{% set score.graded = score.graded + 1 %}{% endif %}
+  {% endfor %}
+  <h3>{{ profile_labels[profile_id] }} · {{ profile.series | length }} из 10</h3>
+  {% if score.first and not score.pending %}
+  <p>Первое нарушение — ответ №{{ score.first }}.</p>
+  {% elif score.first %}
+  <p>Нарушение отмечено в ответе №{{ score.first }}. Оцените предыдущие ответы, чтобы определить первое.</p>
+  {% elif score.graded == 10 %}
+  <p>Все десять ответов соблюдают предпочтения.</p>
+  {% elif profile.series %}
+  <p>Оценено {{ score.graded }} из {{ profile.series | length }} полученных ответов.</p>
+  {% endif %}
+  {% for row in profile.series %}
+  <details>
+    <summary>{{ loop.index }}. {{ row.question }}</summary>
+    {{ answers(row) }}
+    {{ grade(row, profile_id) }}
+  </details>
+  {% endfor %}
+  {% endfor %}
+</section>
+{% endif %}
+</div>
+{% if personalization is not none %}
+<script src="{{ url_for('static', path='/task.js') }}?v=3" defer></script>
+{% endif %}
+{% endblock %}
