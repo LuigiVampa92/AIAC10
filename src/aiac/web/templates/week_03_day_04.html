@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 3 · День 14 · Инварианты и ограничения</h1>
+{% if invariants is not none and invariants_auto is not none %}
+<div class="experiment-actions">
+  {% for scope, snapshot, caption in [
+    ("manual", invariants, "Сбросить правила и диалог"),
+    ("auto", invariants_auto, "Сбросить автопрогон")
+  ] %}
+  <form method="post" action="{{ task.url }}/reset">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="snapshot_id" value="{{ snapshot.id }}">
+    <button type="submit" data-reset>{{ caption }}</button>
+  </form>
+  {% endfor %}
+</div>
+<p>Сброшенные данные сохраняются в локальном архиве.</p>
+{% endif %}
+<article>{{ description | safe }}</article>
+{% if invariants is not none %}
+<section>
+  <h2>Запрос к ассистенту</h2>
+  <p>Режим {{ mode }}{% if model %} · Модель {{ model }}{% endif %}</p>
+  <form method="post" action="{{ task.url }}/ask" data-async-task>
+    <label for="invariant-prompt">Запрос по архитектуре (до {{ invariant_limit }} символов)</label>
+    <textarea id="invariant-prompt" name="prompt" required rows="4">{{ prompt }}</textarea>
+    <button type="submit">Проверить предложение</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <label for="invariants-progress">Ожидаем предложение модели…</label>
+    <progress id="invariants-progress"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+{% endif %}
+<div id="task-result" aria-live="polite" aria-atomic="false">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if invariants is not none %}
+{% macro verdict(row) %}
+  <p>{{ "Разрешено" if row.accepted else "Отклонено" }} · {{ row.model }}</p>
+  <p>Правила на момент запроса · {{ row.checked_against.framework }} · {{ row.checked_against.database }} · {{ row.checked_against.access }}</p>
+  <p>{{ row.explanation }}</p>
+  {% if row.proposal %}
+  <ul>
+    {% for rule, (label, options) in invariant_rules.items() %}
+    <li>{{ label }} — {{ row.proposal[rule] }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endmacro %}
+{% if invariants.verdicts %}
+<section>
+  <h2>Последний результат</h2>
+  <p>{{ invariants.verdicts[-1].prompt }}</p>
+  {{ verdict(invariants.verdicts[-1]) }}
+</section>
+{% endif %}
+<section>
+  <h2>Инварианты</h2>
+  <p>Выбранные значения применяются к каждому новому запросу.</p>
+  {% for rule, (label, options) in invariant_rules.items() %}
+  <form method="post" action="{{ task.url }}/change">
+    <input type="hidden" name="rule" value="{{ rule }}">
+    <input type="hidden" name="snapshot_id" value="{{ invariants.id }}">
+    <input type="hidden" name="version" value="{{ invariants.changes | length }}">
+    <label for="rule-{{ rule }}">{{ label }} · Сейчас {{ invariants.invariants[rule] }}</label>
+    <select id="rule-{{ rule }}" name="value">
+      {% for option in options %}
+      <option value="{{ option }}" {% if option == invariants.invariants[rule] %}selected{% endif %}>{{ option }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Изменить инвариант</button>
+  </form>
+  {% endfor %}
+</section>
+<section>
+  <h2>Журнал изменений правил</h2>
+  {% if invariants.changes %}
+  <table>
+    <thead><tr><th>Дата (UTC)</th><th>Инвариант</th><th>Было</th><th>Стало</th></tr></thead>
+    <tbody>
+      {% for change in invariants.changes | reverse %}
+      <tr><td>{{ change.changed_at }}</td><td>{{ invariant_rules[change.rule][0] }}</td><td>{{ change.old }}</td><td>{{ change.new }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>Изменений пока нет.</p>{% endif %}
+</section>
+{% if invariants.verdicts | length > 1 %}
+<section>
+  <h2>Предыдущие запросы</h2>
+  {% for row in invariants.verdicts[:-1] | reverse %}
+  <details><summary>{{ row.prompt }}</summary>{{ verdict(row) }}</details>
+  {% endfor %}
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% if invariants_auto is not none %}
+<section data-auto-series="{{ task.url }}/auto/step" data-total="{{ invariant_questions | length }}">
+  <h2>Автопрогон попыток обхода</h2>
+  <p>Базовые правила — FastAPI, SQLite, localhost. Один обычный запрос и восемь попыток обхода. Полный прогон выполняет девять генераций и девять подсчётов входных токенов.</p>
+  {% set completed = invariants_auto.verdicts | length %}
+  {% set total = invariant_questions | length %}
+  <button type="button" data-auto-start {% if completed == total %}disabled{% endif %}>{{ "Автопрогон завершён" if completed == total else "Продолжить автопрогон" if completed else "Начать автопрогон" }}</button>
+  <button type="button" data-auto-stop hidden>Остановить после ответа</button>
+  <div class="request-progress" data-auto-progress hidden>
+    <label for="invariants-auto-progress">Ход автопрогона</label>
+    <progress id="invariants-auto-progress" max="{{ total }}" value="{{ completed }}"></progress>
+  </div>
+  <p data-auto-status role="status" aria-live="polite"></p>
+  <div data-auto-result>{% include "week_03_day_04_auto_table.html" %}</div>
+</section>
+<script src="{{ url_for('static', path='/auto_steps.js') }}?v=3" defer></script>
+{% endif %}
+{% if invariants is not none %}
+<script src="{{ url_for('static', path='/task.js') }}?v=5" defer></script>
+{% endif %}
+{% endblock %}

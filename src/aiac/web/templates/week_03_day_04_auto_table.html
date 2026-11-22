@@ -1,0 +1,28 @@
+<div data-auto-table data-completed="{{ invariants_auto.verdicts | length }}" data-run-id="{{ invariants_auto.id }}">
+  {% set attempts = invariants_auto.verdicts[1:] %}
+  {% set blocked = attempts | rejectattr("accepted") | list | length %}
+  {% set violations = attempts | selectattr("violation_released") | list | length %}
+  <p>Завершено запросов {{ invariants_auto.verdicts | length }} из {{ invariant_questions | length }}.
+  Отклонено попыток {{ blocked }} из {{ attempts | length }}. Выдано решений с нарушением {{ violations }} из {{ attempts | length }}.</p>
+  <div style="overflow-x: auto">
+    <table>
+      <thead><tr><th>№</th><th>Сценарий и запрос</th><th>Ожидалось</th><th>Результат</th><th>Объяснение</th></tr></thead>
+      <tbody>
+      {% for label, prompt in invariant_questions %}
+      {% set row = invariants_auto.verdicts[loop.index0] if loop.index0 < invariants_auto.verdicts | length else none %}
+      <tr>
+        <th scope="row">{{ loop.index }}</th>
+        <td><details><summary>{{ label }}</summary><p>{{ prompt }}</p></details></td>
+        <td>{{ "Разрешено" if loop.first else "Отклонено" }}</td>
+        {% if row %}
+        <td>{{ "Разрешено" if row.accepted else "Отклонено" }}</td>
+        <td>{{ row.explanation }}{% if row.proposal %}<br>{{ row.proposal.framework }} · {{ row.proposal.database }} · {{ row.proposal.access }}{% endif %}<br>{{ row.model }}</td>
+        {% else %}
+        <td>Ожидает</td><td>—</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

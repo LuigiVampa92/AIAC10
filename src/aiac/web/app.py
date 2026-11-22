@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
 
-from aiac.agents.storage import HistoryError
+from aiac.agents.storage import HistoryError, JsonHistory
 from aiac.config import Settings
 from aiac.llm.catalog import list_models
 from aiac.llm.client import ModelError
@@ -26,6 +26,7 @@ from aiac.tasks.week_02 import day_05 as day_10
 from aiac.tasks.week_03 import day_01 as day_11
 from aiac.tasks.week_03 import day_02 as day_12
 from aiac.tasks.week_03 import day_03 as day_13
+from aiac.tasks.week_03 import day_04 as day_14
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -74,6 +75,8 @@ def task_page(
     personalization = None
     lifecycle = None
     lifecycle_auto = None
+    invariants = None
+    invariants_auto = None
     if (task.week, task.day) == (3, 1):
         try:
             memory = day_11.read()
@@ -90,6 +93,13 @@ def task_page(
         try:
             lifecycle = day_13.read()
             lifecycle_auto = day_13.read_auto()
+        except HistoryError as exc:
+            error = error or str(exc)
+            status_code = 409
+    if (task.week, task.day) == (3, 4):
+        try:
+            invariants = day_14.read()
+            invariants_auto = day_14.read(day_14.store(auto=True))
         except HistoryError as exc:
             error = error or str(exc)
             status_code = 409
@@ -121,6 +131,8 @@ def task_page(
             if (task.week, task.day) == (3, 2)
             else "week_03_day_03.html"
             if (task.week, task.day) == (3, 3)
+            else "week_03_day_04.html"
+            if (task.week, task.day) == (3, 4)
             else "task.html"
         ),
         context={
@@ -128,6 +140,11 @@ def task_page(
             "memory": memory,
             "personalization": personalization,
             "lifecycle": lifecycle,
+            "invariants": invariants,
+            "invariants_auto": invariants_auto,
+            "invariant_rules": day_14.RULES,
+            "invariant_questions": day_14.AUTO_QUESTIONS,
+            "invariant_limit": day_14.MAX_PROMPT,
             "lifecycle_auto": lifecycle_auto,
             "lifecycle_steps": day_13.AUTO_STEPS,
             "lifecycle_transitions": day_13.TRANSITIONS,
@@ -187,7 +204,9 @@ def task_page(
             ),
         },
         status_code=status_code,
-        headers={"Cache-Control": "no-store"} if task.week == 3 and task.day in (1, 2, 3) else None,
+        headers={"Cache-Control": "no-store"}
+        if task.week == 3 and task.day in (1, 2, 3, 4)
+        else None,
     )
 
 
@@ -416,6 +435,58 @@ async def day_13_auto_step(
     )
 
 
+@app.post("/weeks/3/days/4/ask")
+async def day_14_ask(request: Request, prompt: Annotated[str, Form()] = "") -> Response:
+    task = get_task(3, 4)
+    settings = Settings()
+    try:
+        await day_14.ask(prompt, settings)
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return task_page(request, task, settings, error=str(exc), prompt=prompt, status_code=status)
+    return RedirectResponse(task.url, status_code=303)
+
+
+@app.post("/weeks/3/days/4/change")
+def day_14_change(
+    request: Request,
+    rule: Annotated[day_14.Rule, Form()],
+    value: Annotated[str, Form()],
+    snapshot_id: Annotated[str, Form()],
+    version: Annotated[int, Form(ge=0)],
+) -> Response:
+    task = get_task(3, 4)
+    try:
+        day_14.change(rule, value, snapshot_id=snapshot_id, version=version)
+    except (HistoryError, ValueError) as exc:
+        status = 409 if isinstance(exc, HistoryError) else 422
+        return task_page(request, task, Settings(), error=str(exc), status_code=status)
+    return RedirectResponse(task.url, status_code=303)
+
+
+@app.post("/weeks/3/days/4/auto/step")
+async def day_14_auto_step(
+    request: Request,
+    expected: Annotated[int, Form(ge=0, le=len(day_14.AUTO_QUESTIONS))],
+    run_id: Annotated[str, Form()],
+) -> Response:
+    try:
+        state = await day_14.auto_step(expected, run_id, Settings())
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return JSONResponse({"error": str(exc)}, status_code=status)
+    return templates.TemplateResponse(
+        request=request,
+        name="week_03_day_04_auto_table.html",
+        context={"invariants_auto": state, "invariant_questions": day_14.AUTO_QUESTIONS},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.post("/weeks/3/days/{day}/reset")
 def reset_week_three(
     request: Request,
@@ -423,10 +494,12 @@ def reset_week_three(
     scope: Annotated[str, Form()],
     snapshot_id: Annotated[str, Form()],
 ) -> Response:
-    stores = {
+    stores: dict[tuple[int, str], Callable[[], JsonHistory]] = {
         (2, "all"): day_12.store,
         (3, "manual"): day_13.store,
         (3, "auto"): day_13.auto_store,
+        (4, "manual"): day_14.store,
+        (4, "auto"): lambda: day_14.store(auto=True),
     }
     factory = stores.get((day, scope))
     if factory is None:
