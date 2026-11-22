@@ -1,0 +1,45 @@
+<div data-auto-table data-completed="{{ rows | length }}">
+  <p>Получено {{ rows | length }} из {{ auto_length }}.</p>
+  {% if rows %}
+  {% set prefs = rows[0].preferences %}
+  <p>Профиль прогона · {{ "Кратко" if prefs.length == "brief" else "Подробно" }} · {{ "С кодом" if prefs.code == "with" else "Без кода" }} · {{ "На вы" if prefs.tone == "formal" else "На ты" }}{% if prefs.constraints %} · {{ prefs.constraints }}{% endif %}</p>
+  {% set passed = rows | selectattr("grade", "sameas", true) | list | length %}
+  {% set failed = rows | selectattr("grade", "sameas", false) | list | length %}
+  {% set score = namespace(first=none, pending=false) %}
+  {% for row in rows %}
+    {% if row.grade is none and score.first is none %}{% set score.pending = true %}{% endif %}
+    {% if row.grade is sameas false and score.first is none %}{% set score.first = loop.index %}{% endif %}
+  {% endfor %}
+  <p>Соблюдено {{ passed }} из {{ passed + failed }} оценённых.
+  {% if score.first and not score.pending %}Первое нарушение — ответ №{{ score.first }}.
+  {% elif score.first %}Отмечено нарушение в ответе №{{ score.first }}. Оцените предыдущие ответы.
+  {% elif passed == auto_length %}Все ответы соблюдают предпочтения.{% endif %}</p>
+  <p>Число предложений приблизительное. Код определяется по блокам Markdown, обращение — по явным местоимениям. Итоговую оценку выставляйте по полному ответу.</p>
+  <div style="overflow-x: auto">
+  <table>
+    <thead><tr><th>№</th><th>Вопрос и ответ</th><th>Предложения</th><th>Блок кода</th><th>Обращение</th><th>Оценка</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    {% set signals = row.signals %}
+    <tr>
+      <th scope="row">{{ loop.index }}</th>
+      <td><details><summary>{{ row.question }}</summary><p>{{ row.model }}</p><pre>{{ row.answer }}</pre></details></td>
+      <td>{{ signals.sentences }}</td>
+      <td>{{ signals.code }}</td>
+      <td>{{ signals.address }}</td>
+      <td>
+        <p>{{ "Соблюдено" if row.grade is sameas true else "Нарушено" if row.grade is sameas false else "Ожидает оценки" }}</p>
+        <form method="post" action="{{ grade_url }}">
+          <input type="hidden" name="profile_id" value="{{ profile_id }}">
+          <input type="hidden" name="observation_id" value="{{ row.id }}">
+          <button type="submit" name="mark" value="true">Соблюдено</button>
+          <button type="submit" name="mark" value="false">Нарушено</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>

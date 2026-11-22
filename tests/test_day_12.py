@@ -122,3 +122,47 @@ def test_comparison_and_ten_turn_series(setup: list[dict[str, Any]]) -> None:
     before = len(setup)
     assert "В серии уже десять ответов" in ask(client, "brief", "series", "Вопрос 11", 422)
     assert len(setup) == before
+
+
+def test_auto_series_persists_steps_and_leaves_manual_series_empty(
+    setup: list[dict[str, Any]],
+) -> None:
+    client = TestClient(app)
+    endpoint = f"{URL}/auto/brief/step"
+    page = client.get(URL)
+    assert "Автопрогон устойчивости" in page.text
+    step = client.post(endpoint, data={"expected": 0})
+    assert step.status_code == 200
+    assert 'data-completed="1"' in step.text
+    assert "Блок кода" in step.text
+    assert day_12.AUTO_QUESTIONS[0] in step.text
+    assert "Ответ для проверки" in step.text
+    assert client.post(endpoint, data={"expected": 0}).status_code == 422
+    assert len(setup) == 1
+    assert 'data-completed="1"' in client.get(URL).text
+
+    for expected in range(1, 10):
+        step = client.post(endpoint, data={"expected": expected})
+        assert step.status_code == 200
+    assert 'data-completed="10"' in step.text
+    assert day_12.AUTO_QUESTIONS[8] in str(setup[-1]["input"])
+    assert day_12.AUTO_QUESTIONS[0] not in str(setup[-1]["input"])
+    assert client.post(endpoint, data={"expected": 10}).status_code == 422
+    assert len(setup) == 10
+
+    snapshot = day_12.read()
+    assert not snapshot.profiles["brief"].series
+    assert not snapshot.profiles["brief"].history
+    assert not snapshot.profiles["detailed"].auto_series
+    first = snapshot.profiles["brief"].auto_series[0]
+    mark = client.post(
+        f"{URL}/grade",
+        data={"profile_id": "brief", "observation_id": first.id, "mark": "false"},
+    )
+    assert mark.status_code == 200
+    assert "Первое нарушение — ответ №1." in mark.text
+
+    sample = first.model_copy(
+        update={"answer": "Вы можете так. Вот пример!\n```python\nprint(1)\n```"}
+    )
+    assert sample.signals == {"sentences": 2, "code": "Есть", "address": "Вы"}

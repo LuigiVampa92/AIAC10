@@ -116,6 +116,7 @@ def task_page(
             "memory": memory,
             "personalization": personalization,
             "profile_labels": day_12.LABELS,
+            "auto_length": len(day_12.AUTO_QUESTIONS),
             "personalization_prompt_limit": day_12.MAX_QUESTION,
             "memory_layers": day_11.LABELS,
             "memory_prompt_limit": day_11.MAX_PROMPT_CHARS,
@@ -265,6 +266,32 @@ async def day_12_ask(
     except (HistoryError, ValueError, ModelError) as exc:
         return personalization_error(request, settings, exc, prompt=prompt)
     return RedirectResponse(get_task(3, 2).url, status_code=303)
+
+
+@app.post("/weeks/3/days/2/auto/{profile_id}/step")
+async def day_12_auto_step(
+    request: Request,
+    profile_id: day_12.ProfileId,
+    expected: Annotated[int, Form(ge=0, le=10)],
+) -> Response:
+    try:
+        profile = await day_12.auto_step(profile_id, expected, Settings())
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return JSONResponse({"error": str(exc)}, status_code=status)
+    return templates.TemplateResponse(
+        request=request,
+        name="week_03_day_02_auto_table.html",
+        context={
+            "rows": profile.auto_series,
+            "profile_id": profile_id,
+            "grade_url": get_task(3, 2).url + "/grade",
+            "auto_length": len(day_12.AUTO_QUESTIONS),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.post("/weeks/3/days/2/preferences")

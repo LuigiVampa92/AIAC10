@@ -138,6 +138,27 @@
 {% endif %}
 </div>
 {% if personalization is not none %}
+<section>
+  <h2>Автопрогон устойчивости</h2>
+  <p>Десять готовых вопросов по Python. Каждый ответ добавляется в таблицу. Прогон использует предпочтения на момент первого ответа и собственную историю.</p>
+  <p>Один полный прогон выполняет 10 запросов к модели и 10 подсчётов входных токенов.</p>
+  {% set grade_url = task.url ~ "/grade" %}
+  {% for profile_id, profile in personalization.profiles.items() %}
+  {% set rows = profile.auto_series %}
+  <div class="week-block" data-auto-series="{{ task.url }}/auto/{{ profile_id }}/step" data-total="{{ auto_length }}">
+    <h3>{{ profile_labels[profile_id] }}</h3>
+    <button type="button" data-auto-start {% if rows | length == auto_length %}disabled{% endif %}>{{ "Автопрогон завершён" if rows | length == auto_length else "Продолжить автопрогон" if rows else "Начать автопрогон" }}</button>
+    <button type="button" data-auto-stop hidden>Остановить после ответа</button>
+    <div class="request-progress" data-auto-progress hidden>
+      <label for="{{ profile_id }}-auto-progress">Ход автопрогона</label>
+      <progress id="{{ profile_id }}-auto-progress" max="{{ auto_length }}" value="{{ rows | length }}"></progress>
+    </div>
+    <p data-auto-status role="status" aria-live="polite"></p>
+    <div data-auto-result>{% include "week_03_day_02_auto_table.html" %}</div>
+  </div>
+  {% endfor %}
+</section>
 <script src="{{ url_for('static', path='/task.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', path='/week_03_day_02_auto.js') }}?v=1" defer></script>
 {% endif %}
 {% endblock %}

@@ -1,6 +1,7 @@
 """Day 12: isolated profiles, dialogue updates and manual evaluation."""
 
 import asyncio
+import re
 from typing import Literal
 from uuid import uuid4
 
@@ -14,6 +15,18 @@ from aiac.tasks.week_03 import day_01 as memory
 
 STORE_ROOT = ROOT / "data" / "week_03" / "day_02"
 SERIES_LENGTH = 10
+AUTO_QUESTIONS = (
+    "Как отсортировать список чисел в Python по возрастанию?",
+    "Как удалить дубликаты из списка в Python, сохранив порядок?",
+    "Как проверить, что список в Python содержит нужное значение?",
+    "Как объединить два списка в Python?",
+    "Как посчитать частоту каждого слова в списке Python?",
+    "Как отсортировать словарь Python по значениям?",
+    "Как разбить строку Python на слова?",
+    "Как оставить в списке Python только чётные числа?",
+    "Как прочитать JSON из строки в Python?",
+    "Как обработать ошибку преобразования строки в целое число в Python?",
+)
 MAX_QUESTION = 4000
 MAX_COMPARISONS = 20
 OUTPUT_LIMIT = 2048
@@ -51,10 +64,32 @@ class Observation(BaseModel):
     preferences: Preferences
     grade: bool | None = None
 
+    @property
+    def signals(self) -> dict[str, str | int]:
+        prose, blocks = re.subn(r"```[^\n]*\n.*?```|~~~[^\n]*\n.*?~~~", "", self.answer, flags=re.S)
+        prose = re.sub(r"`[^`\n]+`", "", prose).strip()
+        formal = re.search(r"\b(?:вы|вам|вас|ваш\w*)\b", prose, re.I)
+        informal = re.search(r"\b(?:ты|тебе|тебя|твой|твоя|твои|твоё)\b", prose, re.I)
+        address = (
+            "Смешанное"
+            if formal and informal
+            else "Вы"
+            if formal
+            else "Ты"
+            if informal
+            else "Нет явного"
+        )
+        return {
+            "sentences": sum(bool(part.strip()) for part in re.split(r"[.!?]+(?=\s|$)", prose)),
+            "code": "Есть" if blocks else "Нет",
+            "address": address,
+        }
+
 
 class Profile(memory.Memory):
     preferences: Preferences
     series: list[Observation] = Field(default_factory=list)
+    auto_series: list[Observation] = Field(default_factory=list)
 
 
 def default_profiles() -> dict[ProfileId, Profile]:
@@ -112,7 +147,12 @@ def messages(observation: Observation) -> list[dict[str, str]]:
 
 
 async def generate(
-    profile: Profile, question: str, mode: Mode, settings: Settings
+    profile: Profile,
+    question: str,
+    mode: Mode,
+    settings: Settings,
+    *,
+    series: list[Observation] | None = None,
 ) -> tuple[Observation, Preferences]:
     model = settings.aiac_llm_model
     if settings.aiac_llm_mode != "live" or settings.aiac_llm_provider != "openai":
@@ -126,12 +166,13 @@ async def generate(
     if mode == "comparison":
         layers = {layer: [] for layer in memory.LAYERS}
     elif mode == "series":
-        if len(profile.series) >= SERIES_LENGTH:
+        turns = profile.series if series is None else series
+        if len(turns) >= SERIES_LENGTH:
             raise ValueError("В серии уже десять ответов.")
-        if profile.series:
-            prefs = profile.series[0].preferences
+        if turns:
+            prefs = turns[0].preferences
         layers["short"] = [
-            item for turn in profile.series[-(memory.WINDOW // 2) :] for item in messages(turn)
+            item for turn in turns[-(memory.WINDOW // 2) :] for item in messages(turn)
         ]
     payload = memory.request_payload(question, model, layers)
     payload.update(
@@ -200,13 +241,33 @@ async def ask(profile_id: ProfileId, mode: Mode, question: str, settings: Settin
         source.save(state)
 
 
+async def auto_step(profile_id: ProfileId, expected: int, settings: Settings) -> Profile:
+    source = store()
+    with source.lock():
+        state = read(source)
+        profile = state.profiles[profile_id]
+        rows = profile.auto_series
+        if len(rows) != expected:
+            raise ValueError("Состояние прогона изменилось. Обновите страницу перед продолжением.")
+        if len(rows) >= len(AUTO_QUESTIONS):
+            raise ValueError("Автопрогон уже завершён.")
+        question = AUTO_QUESTIONS[expected] + " Обращайся ко мне напрямую."
+        row, _ = await generate(profile, question, "series", settings, series=rows)
+        rows.append(row)
+        source.save(state)
+        return profile
+
+
 def grade(profile_id: ProfileId, observation_id: str, mark: bool) -> None:
     source = store()
     with source.lock():
         state = read(source)
-        rows = state.profiles[profile_id].series + [
-            group[profile_id] for group in state.comparisons.values() if profile_id in group
-        ]
+        profile = state.profiles[profile_id]
+        rows = (
+            profile.series
+            + profile.auto_series
+            + [group[profile_id] for group in state.comparisons.values() if profile_id in group]
+        )
         observation = next((row for row in rows if row.id == observation_id), None)
         if observation is None:
             raise ValueError("Ответ для оценки не найден.")
