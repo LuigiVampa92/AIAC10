@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 3 · День 15 · Устаревание и конфликты памяти</h1>
+{% if facts_memory and facts_auto %}
+<div class="experiment-actions">
+  {% for scope, snapshot, caption in [
+    ("manual", facts_memory, "Сбросить ручную память"),
+    ("auto", facts_auto, "Сбросить автопрогон")
+  ] %}
+  <form method="post" action="{{ task.url }}/reset">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="snapshot_id" value="{{ snapshot.id }}">
+    <button type="submit" data-reset>{{ caption }}</button>
+  </form>
+  {% endfor %}
+</div>
+<p>Данные выбранного режима сохраняются в локальном архиве.</p>
+{% endif %}
+<article>{{ description | safe }}</article>
+{% if facts_memory %}
+<section>
+  <h2>Диалог с памятью</h2>
+  <p>Режим {{ mode }}{% if model %} · Модель {{ model }}{% endif %}</p>
+  <form method="post" action="{{ task.url }}/dialogue?action=update" data-async-task>
+    <label for="fact-prompt">Одно изменение (до {{ facts_prompt_limit }} символов)</label>
+    <textarea id="fact-prompt" name="prompt" rows="3" placeholder="Например: Новый срок — 18 декабря">{{ prompt }}</textarea>
+    <button type="submit" data-success="Изменение обработано.">Записать изменение</button>
+    <label for="fact-key">Какой факт проверить?</label>
+    <select id="fact-key" name="key">
+      {% for key in fact_keys %}<option value="{{ key }}">{{ fact_labels[key] }}</option>{% endfor %}
+    </select>
+    <button type="submit" formaction="{{ task.url }}/dialogue?action=ask">Спросить актуальное значение</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <label for="facts-progress">Ожидаем ответ модели…</label>
+    <progress id="facts-progress"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+{% endif %}
+<div id="task-result" aria-live="polite" aria-atomic="false">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if facts_memory %}
+{% if facts_memory.notice %}<p class="notice">{{ facts_memory.notice }}</p>{% endif %}
+{% if facts_memory.checks %}
+{% set latest = facts_memory.checks[-1] %}
+<section>
+  <h2>Последний контрольный ответ</h2>
+  <dl>
+    <dt>Факт</dt><dd>{{ fact_labels[latest.key] }}</dd>
+    <dt>Отправлено в запросе</dt><dd>{{ latest.sent_value if latest.sent_value is not none else "Нет данных" }}</dd>
+    <dt>Ответ модели</dt><dd>{{ latest.answer if latest.answer is not none else "Нет данных" }}</dd>
+    <dt>Оценка</dt><dd>{{ {"current": "Актуально", "stale": "Устарело", "other": "Другое значение"}[latest.verdict] }}</dd>
+    <dt>Модель</dt><dd>{{ latest.model }}</dd>
+  </dl>
+  {% set stale = facts_memory.checks | selectattr("verdict", "equalto", "stale") | list | length %}
+  <p>Устаревших ответов {{ stale }} из {{ facts_memory.checks | length }} сохранённых проверок.</p>
+</section>
+{% endif %}
+<section>
+  <h2>Долговременная память</h2>
+  {% if facts_memory.facts %}
+  <table>
+    <thead><tr><th>Факт</th><th>Актуальное значение</th><th>Время записи (UTC)</th></tr></thead>
+    <tbody>
+    {% for key, fact in facts_memory.facts.items() %}
+    <tr><td>{{ fact_labels[key] }}</td><td>{{ fact.value }}</td><td>{{ fact.written_at.isoformat() }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>Фактов пока нет.</p>{% endif %}
+  <h3>Принятые решения</h3>
+  <ul>
+    {% for fact in facts_memory.decisions %}<li>{{ fact.value }} · {{ fact.written_at.isoformat() }}</li>
+    {% else %}<li>Решений пока нет.</li>{% endfor %}
+  </ul>
+</section>
+<section>
+  <h2>Рабочая память</h2>
+  <ul>
+    {% for fact in facts_memory.working %}<li>{{ fact.value }} · {{ fact.written_at.isoformat() }}</li>
+    {% else %}<li>Рабочих записей нет.</li>{% endfor %}
+  </ul>
+  {% if facts_memory.finished %}
+  <p>Задача завершена.</p>
+  {% else %}
+  <form method="post" action="{{ task.url }}/finish">
+    <button type="submit">Завершить задачу и очистить рабочую память</button>
+  </form>
+  {% endif %}
+</section>
+<section>
+  <h2>Журнал замен</h2>
+  {% if facts_memory.replacements %}
+  <table>
+    <thead><tr><th>Факт</th><th>Было</th><th>Стало</th><th>Время замены (UTC)</th></tr></thead>
+    <tbody>
+    {% for entry in facts_memory.replacements | reverse %}
+    <tr><td>{{ fact_labels[entry.key] }}</td><td>{{ entry.old.value }}</td><td>{{ entry.new.value }}</td><td>{{ entry.new.written_at.isoformat() }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>Замен пока нет.</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% if facts_auto %}
+<section data-auto-series="{{ task.url }}/auto/step" data-total="{{ facts_auto_total }}">
+  <h2>Автопрогон конфликтов памяти</h2>
+  <p>Четыре изменения, четыре контрольных вопроса и завершение задачи. Прогон выполняет восемь генераций и восемь подсчётов входных токенов.</p>
+  {% set completed = facts_auto.rows | length %}
+  <button type="button" data-auto-start {% if completed == facts_auto_total %}disabled{% endif %}>{{ "Автопрогон завершён" if completed == facts_auto_total else "Продолжить автопрогон" if completed else "Начать автопрогон" }}</button>
+  <button type="button" data-auto-stop hidden>Остановить после шага</button>
+  <div class="request-progress" data-auto-progress hidden>
+    <label for="facts-auto-progress">Ход автопрогона</label>
+    <progress id="facts-auto-progress" max="{{ facts_auto_total }}" value="{{ completed }}"></progress>
+  </div>
+  <p data-auto-status role="status" aria-live="polite"></p>
+  <div data-auto-result>{% include "week_03_day_05_auto_table.html" %}</div>
+</section>
+<script src="{{ url_for('static', path='/auto_steps.js') }}?v=3" defer></script>
+{% endif %}
+{% if facts_memory %}
+<script src="{{ url_for('static', path='/task.js') }}?v=5" defer></script>
+{% endif %}
+{% endblock %}

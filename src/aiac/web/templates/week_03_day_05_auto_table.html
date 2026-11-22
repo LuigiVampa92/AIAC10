@@ -1,0 +1,27 @@
+<div data-auto-table data-completed="{{ facts_auto.rows | length }}" data-run-id="{{ facts_auto.id }}">
+  {% set checks = facts_auto.rows | selectattr("check") | map(attribute="check") | list %}
+  {% set stale = checks | selectattr("verdict", "equalto", "stale") | list | length %}
+  {% set old_inputs = checks | selectattr("stale_in_context") | list | length %}
+  <p>Выполнено {{ facts_auto.rows | length }} из {{ facts_auto_total }}.
+  Устаревших ответов {{ stale }} из {{ checks | length }}.
+  Контрольных запросов с устаревшим значением {{ old_inputs }} из {{ checks | length }}.</p>
+  {% if facts_auto.rows %}
+  <div style="overflow-x: auto">
+  <table>
+    <thead><tr><th>№</th><th>Шаг</th><th>Ожидалось</th><th>Передано модели</th><th>Фактически</th><th>Итог</th></tr></thead>
+    <tbody>
+    {% for row in facts_auto.rows %}
+    <tr>
+      <th scope="row">{{ loop.index }}</th>
+      <td>{{ row.title }}</td>
+      <td>{{ row.expected }}</td>
+      <td>{% if row.check %}{{ row.check.sent_value if row.check.sent_value is not none else "Нет данных" }}{% else %}—{% endif %}</td>
+      <td>{{ row.actual }}{% if row.check %}<br>{{ row.check.model }}{% endif %}</td>
+      <td>{{ "Совпало" if row.matched else "Расхождение" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
