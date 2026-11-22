@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
@@ -23,6 +23,7 @@ from aiac.tasks.week_02 import day_02 as day_07
 from aiac.tasks.week_02 import day_03 as day_08
 from aiac.tasks.week_02 import day_04 as day_09
 from aiac.tasks.week_02 import day_05 as day_10
+from aiac.tasks.week_03 import day_01 as day_11
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -67,6 +68,13 @@ def task_page(
     request_json: str = "",
     status_code: int = 200,
 ) -> HTMLResponse:
+    memory = None
+    if (task.week, task.day) == (3, 1):
+        try:
+            memory = day_11.read()
+        except HistoryError as exc:
+            error = error or str(exc)
+            status_code = 409
     # Public pages show the original task; implementation reports stay in docs.
     document = task.document.read_text(encoding="utf-8")
     _, separator, original = document.partition("## Оригинальное условие\n")
@@ -89,10 +97,15 @@ def task_page(
             if (task.week, task.day) == (2, 4)
             else "week_02_day_05.html"
             if (task.week, task.day) == (2, 5)
+            else "week_03_day_01.html"
+            if (task.week, task.day) == (3, 1)
             else "task.html"
         ),
         context={
             "task": task,
+            "memory": memory,
+            "memory_layers": day_11.LABELS,
+            "memory_prompt_limit": day_11.MAX_PROMPT_CHARS,
             "description": markdown.render(description),
             "mode": settings.aiac_llm_mode,
             "provider": settings.aiac_llm_provider,
@@ -143,6 +156,7 @@ def task_page(
             ),
         },
         status_code=status_code,
+        headers={"Cache-Control": "no-store"} if (task.week, task.day) == (3, 1) else None,
     )
 
 
@@ -160,13 +174,17 @@ async def task_run(
 ) -> HTMLResponse:
     task = get_task(week, day)
     settings = Settings()
-    if (week == 1 and day in (2, 3, 4, 5)) or (week == 2 and day in (1, 2, 3, 4, 5)):
+    if (week == 1 and day in (2, 3, 4, 5)) or week == 2:
         return task_page(
             request,
             task,
             settings,
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
+        )
+    if week == 3:
+        return task_page(
+            request, task, settings, error="Используйте страницу задания.", status_code=422
         )
     if not prompt.strip():
         return task_page(request, task, settings, error="Введите непустой текст.", status_code=422)
@@ -183,6 +201,33 @@ async def task_run(
             status_code=503,
         )
     return task_page(request, task, settings, prompt=prompt, result=asdict(result))
+
+
+@app.post("/weeks/3/days/1/memory")
+async def day_11_memory(
+    request: Request,
+    action: Annotated[day_11.Action | None, Form()] = None,
+    dialog_action: Annotated[day_11.Action | None, Query()] = None,
+    prompt: Annotated[str, Form()] = "",
+    key: Annotated[str, Form(max_length=64)] = "",
+    value: Annotated[str, Form(max_length=1000)] = "",
+) -> Response:
+    task = get_task(3, 1)
+    settings = Settings()
+    prompt = prompt.replace("\r\n", "\n").replace("\r", "\n")
+    selected_action = dialog_action or action
+    if selected_action is None:
+        return task_page(
+            request, task, settings, prompt=prompt, error="Выберите действие.", status_code=422
+        )
+    try:
+        await day_11.execute(selected_action, prompt, key, value, settings)
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return task_page(request, task, settings, prompt=prompt, error=str(exc), status_code=status)
+    return RedirectResponse(task.url, status_code=303)
 
 
 @app.post("/weeks/1/days/2/plan")

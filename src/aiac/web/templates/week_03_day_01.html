@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 3 · День 11 · Модель памяти ассистента</h1>
+<article>{{ description | safe }}</article>
+{% set endpoint = task.url ~ "/memory" %}
+{% if memory is not none %}
+<section>
+  <h2>Диалог и контрольные вопросы</h2>
+  <p>Режим {{ mode }}{% if model %} · Модель {{ model }}{% endif %}</p>
+  <form method="post" action="{{ endpoint }}" data-async-task>
+    <label for="memory-prompt">Сообщение или вопрос (до {{ memory_prompt_limit }} символов)</label>
+    <textarea id="memory-prompt" name="prompt" required rows="4">{{ prompt }}</textarea>
+    <button type="submit" formaction="{{ endpoint }}?dialog_action=remember" data-pending="Сохранение…" data-success="Текст сохранён в краткосрочной памяти.">Запомнить в диалоге</button>
+    <button type="submit" formaction="{{ endpoint }}?dialog_action=ask" data-success="Ответ получен.">Задать вопрос</button>
+  </form>
+  <p>«Запомнить в диалоге» сохраняет текст без вызова модели. «Задать вопрос» добавляет ответ в контрольный журнал.</p>
+  <div class="request-progress" data-request-progress hidden>
+    <label for="memory-progress">Обработка запроса…</label>
+    <progress id="memory-progress"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+{% endif %}
+<div id="task-result" aria-live="polite" aria-atomic="false">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if memory is not none %}
+{% macro show_answer(entry) %}
+  <p>Модель {{ entry.model }} · Версия памяти {{ entry.revision }} · Вход {{ entry.input_tokens }} токенов</p>
+  <table>
+    <thead><tr><th>Слой</th><th>В запросе</th><th>Разница без слоя, токены</th></tr></thead>
+    <tbody>
+    {% for layer, label in memory_layers.items() %}
+    <tr><td>{{ label }}</td><td>{{ "Да" if entry.present[layer] else "Нет" }}</td><td>{{ entry.deltas[layer] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p>Запрос</p>
+  <pre>{{ entry.prompt }}</pre>
+  <p>Ответ</p>
+  <pre>{{ entry.text }}</pre>
+{% endmacro %}
+{% if memory.recent_answer %}
+<section><h2>Последний ответ</h2>{{ show_answer(memory.recent_answer) }}</section>
+{% endif %}
+<section>
+  <h2>Журнал контрольных ответов</h2>
+  <p>До 20 последних ответов. Вклад каждого слоя измеряется отдельно, по разнице с полным запросом.</p>
+  {% for entry in memory.probes %}
+  <details>
+    <summary>Проверка {{ loop.index }} · Версия памяти {{ entry.revision }}</summary>
+    {{ show_answer(entry) }}
+  </details>
+  {% else %}<p>Контрольных ответов пока нет.</p>{% endfor %}
+</section>
+<section>
+  <h2>Слои памяти</h2>
+  <div class="weeks">
+    {% for layer, label in memory_layers.items() %}
+    <div class="week-block">
+      <h3>{{ label }}</h3>
+      {% if layer == "short" %}
+      <p>В запрос входят последние 6 сохранённых сообщений.</p>
+      {% for item in memory.history %}
+      <p><strong>{{ "Вы" if item.role == "user" else "Ассистент" }}</strong></p>
+      <pre>{{ item.content }}</pre>
+      {% else %}<p>Пусто.</p>{% endfor %}
+      {% else %}
+      {% set entries = memory.working if layer == "working" else memory.facts %}
+      <p>{{ "В запрос входят все записи текущей задачи." if layer == "working" else "В запрос входят все сохранённые факты." }}</p>
+      {% if layer == "long_term" %}
+      <form method="post" action="{{ endpoint }}">
+        <button name="action" value="import">Импортировать из активной ветки Facts Дня 10</button>
+      </form>
+      {% if memory.facts_source %}<p>Последний импорт · {{ memory.facts_source }}</p>{% endif %}
+      {% endif %}
+      {% if entries %}
+      <dl>
+        {% for key, value in entries | dictsort %}
+        <dt>{{ key }}</dt><dd>{{ value }}</dd>
+        {% endfor %}
+      </dl>
+      {% else %}<p>Пусто.</p>{% endif %}
+      <form method="post" action="{{ endpoint }}">
+        <label for="{{ layer }}-key">Ключ</label>
+        <input id="{{ layer }}-key" name="key" required maxlength="64">
+        <label for="{{ layer }}-value">Значение</label>
+        <textarea id="{{ layer }}-value" name="value" required maxlength="1000" rows="2"></textarea>
+        <button name="action" value="{{ 'note' if layer == 'working' else 'fact' }}">Сохранить запись</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ endpoint }}">
+        <button name="action" value="clear_{{ layer }}" {% if not (memory.history if layer == "short" else entries) %}disabled{% endif %}>Очистить слой</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+</div>
+{% if memory is not none %}
+<script src="{{ url_for('static', path='/task.js') }}?v=3" defer></script>
+{% endif %}
+{% endblock %}

@@ -30,6 +30,11 @@ def test_each_day_has_page_and_separate_module(client: TestClient, week: int, da
     assert "Решение и проверка" not in response.text
     assert "Повторная валидация по запросу" not in response.text
     assert "Критерии приёмки" not in response.text
+    if week == 3:
+        assert f"🔥 День {day + 10}." in response.text
+        assert ("Слои памяти" in response.text) == (day == 1)
+        assert client.post(task.url, data={"prompt": "Привет"}).status_code == 422
+        return
     assert 'action="' + task.url + '"' in response.text
     run = client.post(task.url, data={"prompt": "Привет"})
     if (week == 1 and day in (2, 3, 4, 5)) or (week == 2 and day in (1, 2, 3, 4, 5)):

@@ -2,27 +2,31 @@
   const form = document.querySelector('[data-async-task]');
   if (!form || !window.fetch) return;
 
-  const button = form.querySelector('button[type="submit"]');
+  const buttons = Array.from(form.querySelectorAll('button[type="submit"]'));
   const progress = document.querySelector('[data-request-progress]');
   const status = document.querySelector('[data-request-status]');
   const result = document.getElementById('task-result');
-  const buttonLabel = button.textContent;
   let pending = false;
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (pending) return;
+    const button = event.submitter || buttons[0];
+    const buttonLabel = button.textContent;
+    const body = new FormData(form);
+    if (button.name) body.append(button.name, button.value);
+    const controls = [...buttons, ...result.querySelectorAll('button:not(:disabled)')];
     pending = true;
-    button.disabled = true;
-    button.textContent = 'Ожидание ответа…';
+    controls.forEach(control => { control.disabled = true; });
+    button.textContent = button.dataset.pending || 'Ожидание ответа…';
     progress.hidden = false;
     result.setAttribute('aria-busy', 'true');
     status.textContent = 'Запрос отправляется. Можно продолжать просматривать страницу.';
 
     try {
-      const response = await fetch(form.action, {
+      const response = await fetch(button.getAttribute('formaction') || form.action, {
         method: 'POST',
-        body: new FormData(form),
+        body,
         headers: { Accept: 'text/html' },
         credentials: 'same-origin',
       });
@@ -31,7 +35,7 @@
       const updated = page.getElementById('task-result');
       if (!updated) {
         status.textContent = response.status === 422
-          ? 'Проверьте запрос: нужен непустой текст до 4000 символов.'
+          ? 'Проверьте заполнение формы и длину текста.'
           : 'Сервер не вернул результат. Повторная отправка автоматически не выполняется.';
         return;
       }
@@ -40,12 +44,14 @@
       result.querySelectorAll('details').forEach((panel, index) => {
         panel.open = expanded[index] || false;
       });
-      status.textContent = response.ok ? 'Ответ получен.' : 'Запрос завершился с ошибкой. Подробности ниже.';
+      status.textContent = response.ok
+        ? button.dataset.success || 'Ответ получен.'
+        : 'Запрос завершился с ошибкой. Подробности ниже.';
     } catch {
       status.textContent = 'Связь с сервером прервалась. Результат запроса неизвестен. Автоматического повтора не будет; проверьте соединение перед новой отправкой.';
     } finally {
       pending = false;
-      button.disabled = false;
+      controls.forEach(control => { control.disabled = false; });
       button.textContent = buttonLabel;
       progress.hidden = true;
       result.setAttribute('aria-busy', 'false');

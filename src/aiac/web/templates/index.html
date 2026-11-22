@@ -15,7 +15,7 @@
     <div><p class="eyebrow">Неделя {{ week }}</p><h2 id="week-{{ week }}">{{ themes[week - 1] }}</h2></div>
     <span class="week-meta">5 заданий</span>
   </div>
-  {% if week == 3 %}<p>Дни 11–15 выполняются по очереди. Текущее задание — День 11.</p>{% endif %}
+  {% if week == 3 %}<p>День 11 выполнен. Следующее задание — День 12.</p>{% endif %}
   <nav class="days" aria-label="Дни недели {{ week }}">
     {% for task in tasks if task.week == week %}
     <a class="card" href="{{ task.url }}">День {{ task.day + 10 if week == 3 else task.day }}</a>

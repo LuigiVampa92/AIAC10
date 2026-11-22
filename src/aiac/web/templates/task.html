@@ -3,7 +3,7 @@
 <h1>Неделя {{ task.week }} · День {{ task.day + 10 if task.week == 3 else task.day }}</h1>
 <article>{{ description | safe }}</article>
 {% if task.week == 3 %}
-<p>{% if task.day == 1 %}Текущее задание. Реализация готовится.{% else %}В очереди после Дня {{ task.day + 9 }}.{% endif %}</p>
+<p>{% if task.day == 2 %}Следующее задание.{% else %}В очереди после Дня {{ task.day + 9 }}.{% endif %}</p>
 {% else %}
 <section>
   <h2>{% if task.week == 1 and task.day == 1 %}Первый запрос к LLM{% else %}Проверка подключения{% endif %}</h2>
