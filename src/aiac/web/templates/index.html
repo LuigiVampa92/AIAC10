@@ -17,7 +17,7 @@
   </div>
   <nav class="days" aria-label="Дни недели {{ week }}">
     {% for task in tasks if task.week == week %}
-    <a class="card" href="{{ task.url }}">День {{ task.day + 10 if week == 3 else task.day }}</a>
+    <a class="card" href="{{ task.url }}">День {{ task.day }}</a>
     {% endfor %}
   </nav>
 </section>
