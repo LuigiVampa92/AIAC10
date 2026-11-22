@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from aiac.config import Settings
+from aiac.llm import tokens
 from aiac.llm.reasoning import ReasoningResult
 from aiac.tasks.week_03 import day_02 as day_12
 from aiac.web.app import app
@@ -42,7 +43,7 @@ def setup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[dict[str, Any
             {}, json.dumps(answer, ensure_ascii=False), payload["model"], "completed", 0
         )
 
-    monkeypatch.setattr(day_12.tokens, "count", count)
+    monkeypatch.setattr(tokens, "count", count)
     monkeypatch.setattr(day_12.reasoning, "complete", complete)
     return sent
 
@@ -58,6 +59,7 @@ def ask(client: TestClient, profile: str, mode: str, prompt: str, status: int = 
 def test_dialogue_updates_profile_and_isolates_history(setup: list[dict[str, Any]]) -> None:
     client = TestClient(app)
     initial = client.get(URL).text
+    assert initial.index("Сбросить данные Дня 12") < initial.index("<article>")
     assert "data-async-task" in initial
     assert "data-request-progress" in initial
     ask(client, "brief", "dialogue", "Всегда обращайся ко мне на ты")
@@ -129,25 +131,30 @@ def test_auto_series_persists_steps_and_leaves_manual_series_empty(
 ) -> None:
     client = TestClient(app)
     endpoint = f"{URL}/auto/brief/step"
+    run_id = day_12.read().id
+
+    def step_request(expected: int):
+        return client.post(endpoint, data={"expected": expected, "run_id": run_id})
+
     page = client.get(URL)
     assert "Автопрогон устойчивости" in page.text
-    step = client.post(endpoint, data={"expected": 0})
+    step = step_request(0)
     assert step.status_code == 200
     assert 'data-completed="1"' in step.text
     assert "Блок кода" in step.text
     assert day_12.AUTO_QUESTIONS[0] in step.text
     assert "Ответ для проверки" in step.text
-    assert client.post(endpoint, data={"expected": 0}).status_code == 422
+    assert step_request(0).status_code == 422
     assert len(setup) == 1
     assert 'data-completed="1"' in client.get(URL).text
 
     for expected in range(1, 10):
-        step = client.post(endpoint, data={"expected": expected})
+        step = step_request(expected)
         assert step.status_code == 200
     assert 'data-completed="10"' in step.text
     assert day_12.AUTO_QUESTIONS[8] in str(setup[-1]["input"])
     assert day_12.AUTO_QUESTIONS[0] not in str(setup[-1]["input"])
-    assert client.post(endpoint, data={"expected": 10}).status_code == 422
+    assert step_request(10).status_code == 422
     assert len(setup) == 10
 
     snapshot = day_12.read()
@@ -166,3 +173,17 @@ def test_auto_series_persists_steps_and_leaves_manual_series_empty(
         update={"answer": "Вы можете так. Вот пример!\n```python\nprint(1)\n```"}
     )
     assert sample.signals == {"sentences": 2, "code": "Есть", "address": "Вы"}
+
+    reset = client.post(f"{URL}/reset", data={"scope": "all", "snapshot_id": run_id})
+    assert reset.status_code == 200
+    fresh = day_12.read()
+    assert fresh.id != run_id
+    assert not fresh.profiles["brief"].auto_series and not fresh.comparisons
+    archive = day_12.store().path(f"archive-{run_id}.json")
+    assert (
+        len(day_12.Workspace.model_validate_json(archive.read_text()).profiles["brief"].auto_series)
+        == 10
+    )
+    assert step_request(0).status_code == 409
+    assert len(setup) == 10
+    assert client.post(endpoint, data={"expected": 0, "run_id": fresh.id}).status_code == 200

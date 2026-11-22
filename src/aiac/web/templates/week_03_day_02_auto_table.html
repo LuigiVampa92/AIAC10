@@ -1,4 +1,4 @@
-<div data-auto-table data-completed="{{ rows | length }}">
+<div data-auto-table data-completed="{{ rows | length }}" data-run-id="{{ auto_run_id }}">
   <p>Получено {{ rows | length }} из {{ auto_length }}.</p>
   {% if rows %}
   {% set prefs = rows[0].preferences %}

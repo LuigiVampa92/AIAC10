@@ -1,0 +1,44 @@
+<div data-auto-table data-completed="{{ lifecycle_auto.rows | length }}" data-run-id="{{ lifecycle_auto.id }}">
+  {% set matched = lifecycle_auto.rows | selectattr("matched") | list | length %}
+  <p>Выполнено {{ lifecycle_auto.rows | length }} из {{ lifecycle_steps | length }}. Совпало с ожиданием {{ matched }} из {{ lifecycle_auto.rows | length }}.</p>
+  <div style="overflow-x: auto">
+    <table>
+      <thead><tr><th>№</th><th>Шаг</th><th>Ожидалось</th><th>Фактически</th><th>Итог</th></tr></thead>
+      <tbody>
+      {% for step in lifecycle_steps %}
+      {% set row = lifecycle_auto.rows[loop.index0] if loop.index0 < lifecycle_auto.rows | length else none %}
+      <tr>
+        <th scope="row">{{ loop.index }}</th>
+        <td>
+          {{ step.title }}
+          {% if row and (step.prompt or row.artifact) %}
+          <details>
+            <summary>Запрос и результат</summary>
+            {% if step.prompt %}<p>{{ step.prompt }}</p>{% endif %}
+            {% if row.event.model %}<p>Модель {{ row.event.model }}</p>{% endif %}
+            {% if row.artifact %}<pre>{{ row.artifact }}</pre>{% endif %}
+          </details>
+          {% endif %}
+        </td>
+        <td>
+          <code>{{ step.action }}</code> · {{ "Принято" if step.accepted else "Отклонено" }}
+          <br><code>{{ step.stage }}</code> · {{ "На паузе" if step.paused else "Активно" }}
+          {% if step.action == "validate" %}<br>Проверка пройдена{% endif %}
+        </td>
+        {% if row %}
+        <td>
+          <code>{{ row.event.action }}</code> · {{ "Принято" if row.event.accepted else "Отклонено" }}
+          <br><code>{{ row.before }} → {{ row.event.stage }}</code> · {{ "На паузе" if row.paused else "Активно" }}
+          {% if row.verification is not none %}<br>{{ "Проверка пройдена" if row.verification else "Есть замечания" }}{% endif %}
+          {% if not row.event.accepted %}<br>{{ row.event.message }}{% endif %}
+        </td>
+        <td>{{ "Совпало" if row.matched else "Расхождение" }}</td>
+        {% else %}
+        <td>—</td><td>Ожидает</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

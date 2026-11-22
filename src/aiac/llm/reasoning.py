@@ -1,5 +1,6 @@
 """Bounded Responses API boundary for reasoning experiments."""
 
+import asyncio
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Any, cast
@@ -8,6 +9,7 @@ from openai import APIError, AsyncOpenAI
 from openai.types.responses.response_create_params import ResponseCreateParamsNonStreaming
 
 from aiac.config import Settings
+from aiac.llm import tokens
 from aiac.llm.chat import safe_error_response
 from aiac.llm.client import ModelError, provider_error_message
 
@@ -20,6 +22,25 @@ class ReasoningResult:
     status: str
     seconds: float
     error: str | None = None
+
+
+async def complete_with_budget(payload: dict[str, Any], settings: Settings) -> ReasoningResult:
+    if settings.aiac_llm_mode != "live" or settings.aiac_llm_provider != "openai":
+        raise ModelError("Режим demo. API не вызывался.")
+    model = payload["model"]
+    output_limit = payload["max_output_tokens"]
+    profile = tokens.profile(model)
+    if profile is None:
+        raise ModelError("Для модели нет проверенного тарифа и окна контекста.")
+    try:
+        async with asyncio.timeout(65):
+            full = await tokens.count(payload, settings)
+            bound = tokens.upper_cost(full, output_limit, model)
+            if full + output_limit > profile["context_window"] or bound is None or bound > 0.5:
+                raise ModelError("Запрос превышает лимит контекста или расчётный бюджет $0.50.")
+            return await complete(payload, settings, timeout_seconds=30)
+    except TimeoutError:
+        raise ModelError("Истекло время ожидания. Повтор не выполнялся.") from None
 
 
 async def complete(

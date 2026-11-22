@@ -1,15 +1,14 @@
 """Day 12: isolated profiles, dialogue updates and manual evaluation."""
 
-import asyncio
 import re
 from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from aiac.agents.storage import Conversation, JsonHistory
+from aiac.agents.storage import Conversation, HistoryError, JsonHistory
 from aiac.config import ROOT, Settings
-from aiac.llm import reasoning, tokens
+from aiac.llm import reasoning
 from aiac.llm.client import ModelError
 from aiac.tasks.week_03 import day_01 as memory
 
@@ -102,6 +101,7 @@ def default_profiles() -> dict[ProfileId, Profile]:
 
 
 class Workspace(Conversation):
+    id: str = Field(default="0" * 32, pattern=r"^[a-f0-9]{32}$")
     profiles: dict[ProfileId, Profile] = Field(default_factory=default_profiles)
     comparisons: dict[str, dict[ProfileId, Observation]] = Field(default_factory=dict)
     latest: Observation | None = None
@@ -155,11 +155,6 @@ async def generate(
     series: list[Observation] | None = None,
 ) -> tuple[Observation, Preferences]:
     model = settings.aiac_llm_model
-    if settings.aiac_llm_mode != "live" or settings.aiac_llm_provider != "openai":
-        raise ModelError("Режим demo. API не вызывался.")
-    price_profile = tokens.profile(model)
-    if price_profile is None:
-        raise ModelError("Для модели нет проверенного тарифа и окна контекста.")
 
     prefs = profile.preferences
     layers = memory.layer_messages(profile)
@@ -187,19 +182,7 @@ async def generate(
             }
         },
     )
-    try:
-        async with asyncio.timeout(65):
-            full = await tokens.count(payload, settings)
-            bound = tokens.upper_cost(full, OUTPUT_LIMIT, model)
-            if (
-                full + OUTPUT_LIMIT > price_profile["context_window"]
-                or bound is None
-                or bound > 0.5
-            ):
-                raise ModelError("Запрос превышает лимит контекста или расчётный бюджет $0.50.")
-            result = await reasoning.complete(payload, settings, timeout_seconds=30)
-    except TimeoutError:
-        raise ModelError("Истекло время ожидания. Повтор не выполнялся.") from None
+    result = await reasoning.complete_with_budget(payload, settings)
     if result.status != "completed":
         raise ModelError(result.error or "Модель не вернула завершённый ответ.")
     try:
@@ -241,10 +224,14 @@ async def ask(profile_id: ProfileId, mode: Mode, question: str, settings: Settin
         source.save(state)
 
 
-async def auto_step(profile_id: ProfileId, expected: int, settings: Settings) -> Profile:
+async def auto_step(
+    profile_id: ProfileId, expected: int, run_id: str, settings: Settings
+) -> Workspace:
     source = store()
     with source.lock():
         state = read(source)
+        if state.id != run_id:
+            raise HistoryError("Данные изменились. Обновите страницу перед автопрогоном.")
         profile = state.profiles[profile_id]
         rows = profile.auto_series
         if len(rows) != expected:
@@ -255,7 +242,7 @@ async def auto_step(profile_id: ProfileId, expected: int, settings: Settings) ->
         row, _ = await generate(profile, question, "series", settings, series=rows)
         rows.append(row)
         source.save(state)
-        return profile
+        return state
 
 
 def grade(profile_id: ProfileId, observation_id: str, mark: bool) -> None:

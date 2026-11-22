@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const source = fs.readFileSync('src/aiac/web/static/week_03_day_02_auto.js', 'utf8');
+const source = fs.readFileSync('src/aiac/web/static/auto_steps.js', 'utf8');
 
 test('autorun stops after the pending answer and resumes from the saved row', async () => {
   function control() {
@@ -16,7 +16,7 @@ test('autorun stops after the pending answer and resumes from the saved row', as
   const progress = { hidden: true, querySelector: () => meter };
   const status = {};
   const result = {
-    table: { dataset: { completed: '0' } },
+    table: { dataset: { completed: '0', runId: 'current-run' } },
     querySelector() { return this.table; },
     querySelectorAll() { return []; },
     replaceChildren(table) { this.table = table; },
@@ -34,15 +34,16 @@ test('autorun stops after the pending answer and resumes from the saved row', as
   const requests = [];
   let finish;
   vm.runInNewContext(source, {
-    document: { querySelectorAll: () => [panel] },
+    document: { querySelectorAll: selector => selector === '[data-auto-series]' ? [panel] : [] },
     fetch: (_, { body }) => new Promise(resolve => {
+      assert.equal(body.get('run_id'), 'current-run');
       requests.push(body.get('expected'));
       finish = completed => resolve({ ok: true, text: async () => completed });
     }),
     URLSearchParams,
     DOMParser: class {
       parseFromString(completed) {
-        return { querySelector: () => ({ dataset: { completed } }) };
+        return { querySelector: () => ({ dataset: { completed, runId: 'current-run' } }) };
       }
     },
   });

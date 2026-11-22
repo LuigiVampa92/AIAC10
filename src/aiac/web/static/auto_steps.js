@@ -10,13 +10,14 @@
     const status = panel.querySelector('[data-auto-status]');
     const result = panel.querySelector('[data-auto-result]');
     const total = Number(panel.dataset.total);
-    const completed = () => Number(result.querySelector('[data-auto-table]').dataset.completed);
+    const snapshot = () => result.querySelector('[data-auto-table]').dataset;
+    const completed = () => Number(snapshot().completed);
     let stopping = false;
 
     stop.addEventListener('click', () => {
       stopping = true;
       stop.disabled = true;
-      status.textContent = 'Остановка после текущего ответа.';
+      status.textContent = 'Остановка после текущего шага.';
     });
 
     start.addEventListener('click', async () => {
@@ -28,6 +29,8 @@
       stop.disabled = false;
       progress.hidden = false;
       let needsReload = false;
+      const resetButtons = [...document.querySelectorAll('button[data-reset]:not(:disabled)')];
+      resetButtons.forEach(button => { button.disabled = true; });
       const lockGrades = disabled => {
         result.querySelectorAll('button[type="submit"]').forEach(button => {
           button.disabled = disabled;
@@ -37,10 +40,10 @@
       try {
         while (!stopping && completed() < total) {
           const expected = completed();
-          status.textContent = `Ожидаем ответ ${expected + 1} из ${total}…`;
+          status.textContent = `Выполняется шаг ${expected + 1} из ${total}…`;
           const response = await fetch(panel.dataset.autoSeries, {
             method: 'POST',
-            body: new URLSearchParams({ expected }),
+            body: new URLSearchParams({ expected, run_id: snapshot().runId }),
             credentials: 'same-origin',
           });
           if (!response.ok) {
@@ -66,12 +69,13 @@
         status.textContent = completed() === total ? 'Автопрогон завершён.' : 'Автопрогон остановлен.';
       } catch {
         needsReload = true;
-        status.textContent = 'Связь прервалась. Сохранённые ответы можно проверить после обновления страницы.';
+        status.textContent = 'Связь прервалась. Сохранённые результаты можно проверить после обновления страницы.';
       } finally {
         running = false;
         stop.hidden = true;
         progress.hidden = true;
         lockGrades(false);
+        resetButtons.forEach(button => { button.disabled = false; });
         start.disabled = needsReload || completed() >= total;
         if (completed() === total) start.textContent = 'Автопрогон завершён';
         else if (completed() > 0) start.textContent = 'Продолжить автопрогон';

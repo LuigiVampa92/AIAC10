@@ -25,6 +25,7 @@ from aiac.tasks.week_02 import day_04 as day_09
 from aiac.tasks.week_02 import day_05 as day_10
 from aiac.tasks.week_03 import day_01 as day_11
 from aiac.tasks.week_03 import day_02 as day_12
+from aiac.tasks.week_03 import day_03 as day_13
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -71,6 +72,8 @@ def task_page(
 ) -> HTMLResponse:
     memory = None
     personalization = None
+    lifecycle = None
+    lifecycle_auto = None
     if (task.week, task.day) == (3, 1):
         try:
             memory = day_11.read()
@@ -80,6 +83,13 @@ def task_page(
     if (task.week, task.day) == (3, 2):
         try:
             personalization = day_12.read()
+        except HistoryError as exc:
+            error = error or str(exc)
+            status_code = 409
+    if (task.week, task.day) == (3, 3):
+        try:
+            lifecycle = day_13.read()
+            lifecycle_auto = day_13.read_auto()
         except HistoryError as exc:
             error = error or str(exc)
             status_code = 409
@@ -109,12 +119,19 @@ def task_page(
             if (task.week, task.day) == (3, 1)
             else "week_03_day_02.html"
             if (task.week, task.day) == (3, 2)
+            else "week_03_day_03.html"
+            if (task.week, task.day) == (3, 3)
             else "task.html"
         ),
         context={
             "task": task,
             "memory": memory,
             "personalization": personalization,
+            "lifecycle": lifecycle,
+            "lifecycle_auto": lifecycle_auto,
+            "lifecycle_steps": day_13.AUTO_STEPS,
+            "lifecycle_transitions": day_13.TRANSITIONS,
+            "lifecycle_limit": day_13.MAX_TEXT,
             "profile_labels": day_12.LABELS,
             "auto_length": len(day_12.AUTO_QUESTIONS),
             "personalization_prompt_limit": day_12.MAX_QUESTION,
@@ -170,7 +187,7 @@ def task_page(
             ),
         },
         status_code=status_code,
-        headers={"Cache-Control": "no-store"} if task.week == 3 and task.day in (1, 2) else None,
+        headers={"Cache-Control": "no-store"} if task.week == 3 and task.day in (1, 2, 3) else None,
     )
 
 
@@ -273,9 +290,10 @@ async def day_12_auto_step(
     request: Request,
     profile_id: day_12.ProfileId,
     expected: Annotated[int, Form(ge=0, le=10)],
+    run_id: Annotated[str, Form()],
 ) -> Response:
     try:
-        profile = await day_12.auto_step(profile_id, expected, Settings())
+        state = await day_12.auto_step(profile_id, expected, run_id, Settings())
     except (HistoryError, ValueError, ModelError) as exc:
         status = (
             409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
@@ -285,7 +303,8 @@ async def day_12_auto_step(
         request=request,
         name="week_03_day_02_auto_table.html",
         context={
-            "rows": profile.auto_series,
+            "rows": state.profiles[profile_id].auto_series,
+            "auto_run_id": state.id,
             "profile_id": profile_id,
             "grade_url": get_task(3, 2).url + "/grade",
             "auto_length": len(day_12.AUTO_QUESTIONS),
@@ -331,6 +350,93 @@ def day_12_grade(
     except (HistoryError, ValueError) as exc:
         return personalization_error(request, settings, exc)
     return RedirectResponse(get_task(3, 2).url, status_code=303)
+
+
+@app.post("/weeks/3/days/3/ask")
+async def day_13_ask(
+    request: Request,
+    task_id: Annotated[str, Form()],
+    revision: Annotated[int, Form(ge=0)],
+    prompt: Annotated[str, Form()] = "",
+) -> Response:
+    settings = Settings()
+    task = get_task(3, 3)
+    try:
+        event = await day_13.ask(prompt, settings, task_id=task_id, revision=revision)
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return task_page(request, task, settings, error=str(exc), prompt=prompt, status_code=status)
+    if not event.accepted:
+        return task_page(
+            request, task, settings, error=event.message, prompt=prompt, status_code=422
+        )
+    return RedirectResponse(task.url, status_code=303)
+
+
+@app.post("/weeks/3/days/3/command")
+def day_13_command(
+    request: Request,
+    action: Annotated[day_13.Command, Form()],
+    task_id: Annotated[str, Form()],
+    revision: Annotated[int, Form(ge=0)],
+    goal: Annotated[str, Form()] = "",
+) -> Response:
+    settings = Settings()
+    task = get_task(3, 3)
+    try:
+        event = day_13.command(action, goal, task_id=task_id, revision=revision)
+    except (HistoryError, ValueError) as exc:
+        status = 409 if isinstance(exc, HistoryError) else 422
+        return task_page(request, task, settings, error=str(exc), status_code=status)
+    if not event.accepted:
+        return task_page(request, task, settings, error=event.message, status_code=422)
+    return RedirectResponse(task.url, status_code=303)
+
+
+@app.post("/weeks/3/days/3/auto/step")
+async def day_13_auto_step(
+    request: Request,
+    expected: Annotated[int, Form(ge=0, le=len(day_13.AUTO_STEPS))],
+    run_id: Annotated[str, Form()],
+) -> Response:
+    try:
+        state = await day_13.auto_step(expected, run_id, Settings())
+    except (HistoryError, ValueError, ModelError) as exc:
+        status = (
+            409 if isinstance(exc, HistoryError) else 503 if isinstance(exc, ModelError) else 422
+        )
+        return JSONResponse({"error": str(exc)}, status_code=status)
+    return templates.TemplateResponse(
+        request=request,
+        name="week_03_day_03_auto_table.html",
+        context={"lifecycle_auto": state, "lifecycle_steps": day_13.AUTO_STEPS},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/weeks/3/days/{day}/reset")
+def reset_week_three(
+    request: Request,
+    day: int,
+    scope: Annotated[str, Form()],
+    snapshot_id: Annotated[str, Form()],
+) -> Response:
+    stores = {
+        (2, "all"): day_12.store,
+        (3, "manual"): day_13.store,
+        (3, "auto"): day_13.auto_store,
+    }
+    factory = stores.get((day, scope))
+    if factory is None:
+        raise HTTPException(status_code=404, detail="Данные для сброса не найдены")
+    task = get_task(3, day)
+    try:
+        factory().reset(snapshot_id)
+    except HistoryError as exc:
+        return task_page(request, task, Settings(), error=str(exc), status_code=409)
+    return RedirectResponse(task.url, status_code=303)
 
 
 @app.post("/weeks/1/days/2/plan")

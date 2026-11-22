@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Неделя 3 · День 12 · Персонализация ассистента</h1>
+{% if personalization is not none %}
+<form method="post" action="{{ task.url }}/reset">
+  <input type="hidden" name="scope" value="all">
+  <input type="hidden" name="snapshot_id" value="{{ personalization.id }}">
+  <button type="submit" data-reset>Сбросить данные Дня 12</button>
+</form>
+<p>Восстанавливает исходные профили и убирает диалоги, серии и оценки в локальный архив.</p>
+{% endif %}
 <article>{{ description | safe }}</article>
 {% if personalization is not none %}
 <section>
@@ -143,6 +151,7 @@
   <p>Десять готовых вопросов по Python. Каждый ответ добавляется в таблицу. Прогон использует предпочтения на момент первого ответа и собственную историю.</p>
   <p>Один полный прогон выполняет 10 запросов к модели и 10 подсчётов входных токенов.</p>
   {% set grade_url = task.url ~ "/grade" %}
+  {% set auto_run_id = personalization.id %}
   {% for profile_id, profile in personalization.profiles.items() %}
   {% set rows = profile.auto_series %}
   <div class="week-block" data-auto-series="{{ task.url }}/auto/{{ profile_id }}/step" data-total="{{ auto_length }}">
@@ -158,7 +167,7 @@
   </div>
   {% endfor %}
 </section>
-<script src="{{ url_for('static', path='/task.js') }}?v=3" defer></script>
-<script src="{{ url_for('static', path='/week_03_day_02_auto.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', path='/task.js') }}?v=5" defer></script>
+<script src="{{ url_for('static', path='/auto_steps.js') }}?v=3" defer></script>
 {% endif %}
 {% endblock %}

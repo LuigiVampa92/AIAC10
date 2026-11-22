@@ -18,9 +18,10 @@ test('shared async form submits the selected action and updates results after pr
   const clear = { disabled: false };
   const progress = { hidden: true };
   const status = {};
+  const revision = { id: 'lifecycle-revision', value: '1' };
   const form = {
     action: '/weeks/3/days/1/memory',
-    querySelectorAll: () => [ask, remember],
+    querySelectorAll: selector => selector === 'button[type="submit"]' ? [ask, remember] : [revision],
     addEventListener: (_, callback) => { form.submit = callback; },
   };
   const result = {
@@ -29,6 +30,7 @@ test('shared async form submits the selected action and updates results after pr
     replaceChildren: (...children) => { result.children = children; },
   };
   const document = {
+    querySelectorAll: () => [],
     querySelector: selector => ({
       '[data-async-task]': form,
       '[data-request-progress]': progress,
@@ -46,7 +48,9 @@ test('shared async form submits the selected action and updates results after pr
     FormData: class extends FormData { constructor() { super(); } },
     DOMParser: class {
       parseFromString(html) {
-        return { getElementById: () => ({ childNodes: [html] }) };
+        return {
+          getElementById: id => id === revision.id ? { value: '2' } : { childNodes: [html] },
+        };
       }
     },
   });
@@ -64,6 +68,7 @@ test('shared async form submits the selected action and updates results after pr
   fetch.resolve({ ok: true, text: async () => 'обновлённая память' });
   await pending;
   assert.deepEqual(result.children, ['обновлённая память']);
+  assert.equal(revision.value, '2');
   assert.equal(status.textContent, 'Текст сохранён.');
   assert.equal(progress.hidden, true);
   assert.equal(result['aria-busy'], 'false');

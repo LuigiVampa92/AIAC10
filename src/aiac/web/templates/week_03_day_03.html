@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 3 · День 13 · Состояние задачи</h1>
+{% if lifecycle and lifecycle_auto %}
+<div class="experiment-actions">
+  <form method="post" action="{{ task.url }}/reset">
+    <input type="hidden" name="scope" value="manual">
+    <input type="hidden" name="snapshot_id" value="{{ lifecycle.id }}">
+    <button type="submit" data-reset>Сбросить ручную задачу</button>
+  </form>
+  <form method="post" action="{{ task.url }}/reset">
+    <input type="hidden" name="scope" value="auto">
+    <input type="hidden" name="snapshot_id" value="{{ lifecycle_auto.id }}">
+    <button type="submit" data-reset>Сбросить автопрогон</button>
+  </form>
+</div>
+<p>Данные выбранного режима сохраняются в локальном архиве.</p>
+{% endif %}
+<article>{{ description | safe }}</article>
+{% if lifecycle and lifecycle.goal and not lifecycle.paused and lifecycle.stage != "done" %}
+<section>
+  <h2>Ассистент</h2>
+  <p>Режим {{ mode }}{% if model %} · Модель {{ model }}{% endif %}</p>
+  <form method="post" action="{{ task.url }}/ask" data-async-task>
+    <input type="hidden" name="task_id" id="lifecycle-task-id" value="{{ lifecycle.id }}" data-task-sync>
+    <input type="hidden" name="revision" id="lifecycle-revision" value="{{ lifecycle.revision }}" data-task-sync>
+    <label for="lifecycle-prompt">Запрос по задаче (до {{ lifecycle_limit }} символов)</label>
+    <textarea id="lifecycle-prompt" name="prompt" required rows="4">{{ prompt }}</textarea>
+    <button type="submit">Отправить запрос</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <label for="lifecycle-progress">Ожидаем ответ модели…</label>
+    <progress id="lifecycle-progress"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+{% endif %}
+<div id="task-result" aria-live="polite" aria-atomic="false">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if lifecycle %}
+{% macro snapshot() %}
+  <input type="hidden" name="task_id" value="{{ lifecycle.id }}">
+  <input type="hidden" name="revision" value="{{ lifecycle.revision }}">
+{% endmacro %}
+{% if lifecycle.goal %}
+<section>
+  <h2>Состояние задачи</h2>
+  <p>{{ lifecycle.goal }}</p>
+  <dl>
+    <dt>Этап</dt><dd><code>{{ lifecycle.stage }}</code>{% if lifecycle.paused %} · На паузе{% endif %}</dd>
+    <dt>Текущий шаг</dt><dd>{{ lifecycle.step }}</dd>
+    <dt>Ожидаемое действие</dt><dd>{{ lifecycle.expected }}</dd>
+  </dl>
+  <form method="post" action="{{ task.url }}/command">
+    {{ snapshot() }}
+    {% if lifecycle.paused %}
+    <button type="submit" name="action" value="resume">Возобновить</button>
+    {% else %}
+    <button type="submit" name="action" value="pause">Поставить на паузу</button>
+    {% for action, (source, target, label) in lifecycle_transitions.items() %}
+      {% if lifecycle.stage == source %}
+      <button type="submit" name="action" value="{{ action }}" {% if action != "revise" and not lifecycle.ready %}disabled{% endif %}>{{ label }}</button>
+      {% endif %}
+    {% endfor %}
+    {% endif %}
+  </form>
+</section>
+{% if lifecycle.plan or lifecycle.implementation or lifecycle.validation or lifecycle.previous_implementation %}
+<section>
+  <h2>Материалы задачи</h2>
+  {% for stage, title, text in [
+    ("planning", "План", lifecycle.plan),
+    ("execution", "Решение", lifecycle.implementation),
+    ("validation", "Отчёт проверки", lifecycle.validation),
+    ("previous", "Предыдущее решение", lifecycle.previous_implementation),
+    ("previous", "Предыдущие замечания", lifecycle.previous_validation)
+  ] %}
+  {% if text %}
+  {% if stage == lifecycle.stage %}
+  <h3>{{ title }}</h3>
+  <pre>{{ text }}</pre>
+  {% else %}
+  <details>
+    <summary>{{ title }}</summary>
+    <pre>{{ text }}</pre>
+  </details>
+  {% endif %}
+  {% endif %}
+  {% endfor %}
+  <p>Решение и проверка выполняются по тексту. Ассистент не запускает код или команды.</p>
+</section>
+{% endif %}
+<section>
+  <h2>Журнал действий</h2>
+  {% for event in lifecycle.events | reverse %}
+  <details>
+    <summary>{{ "Принято" if event.accepted else "Отклонено" }} · {{ event.stage }} · {{ event.action }}</summary>
+    <p>{{ event.message }}</p>
+    {% if event.prompt %}<pre>{{ event.prompt }}</pre>{% endif %}
+    {% if event.model %}<p>Модель {{ event.model }}</p>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+{% if not lifecycle.goal or (lifecycle.stage == "done" and not lifecycle.paused) %}
+<section>
+  <h2>Новая задача</h2>
+  <form method="post" action="{{ task.url }}/command">
+    {{ snapshot() }}
+    <label for="lifecycle-goal">Что нужно сделать?</label>
+    <textarea id="lifecycle-goal" name="goal" required maxlength="{{ lifecycle_limit }}" rows="3"></textarea>
+    <button type="submit" name="action" value="new">Создать задачу</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% if lifecycle and lifecycle.goal and not lifecycle.paused and lifecycle.stage != "done" %}
+<script src="{{ url_for('static', path='/task.js') }}?v=5" defer></script>
+{% endif %}
+{% if lifecycle_auto %}
+<section data-auto-series="{{ task.url }}/auto/step" data-total="{{ lifecycle_steps | length }}">
+  <h2>Автопрогон состояния задачи</h2>
+  <p>{{ lifecycle_auto.goal }}</p>
+  <p>Сценарий сохраняется отдельно от ручной задачи. Полный прогон выполняет до пяти генераций и пяти подсчётов токенов.</p>
+  {% set completed = lifecycle_auto.rows | length %}
+  {% set total = lifecycle_steps | length %}
+  <button type="button" data-auto-start {% if completed == total %}disabled{% endif %}>{{ "Автопрогон завершён" if completed == total else "Продолжить автопрогон" if completed else "Начать автопрогон" }}</button>
+  <button type="button" data-auto-stop hidden>Остановить после шага</button>
+  <div class="request-progress" data-auto-progress hidden>
+    <label for="lifecycle-auto-progress">Ход автопрогона</label>
+    <progress id="lifecycle-auto-progress" max="{{ total }}" value="{{ completed }}"></progress>
+  </div>
+  <p data-auto-status role="status" aria-live="polite"></p>
+  <div data-auto-result>{% include "week_03_day_03_auto_table.html" %}</div>
+</section>
+<script src="{{ url_for('static', path='/auto_steps.js') }}?v=3" defer></script>
+{% endif %}
+{% endblock %}

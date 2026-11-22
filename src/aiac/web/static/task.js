@@ -15,7 +15,11 @@
     const buttonLabel = button.textContent;
     const body = new FormData(form);
     if (button.name) body.append(button.name, button.value);
-    const controls = [...buttons, ...result.querySelectorAll('button:not(:disabled)')];
+    const controls = [
+      ...buttons,
+      ...result.querySelectorAll('button:not(:disabled)'),
+      ...document.querySelectorAll('button[data-reset]:not(:disabled)'),
+    ];
     pending = true;
     controls.forEach(control => { control.disabled = true; });
     button.textContent = button.dataset.pending || 'Ожидание ответа…';
@@ -41,6 +45,10 @@
       }
       const expanded = Array.from(result.querySelectorAll('details')).map(panel => panel.open);
       result.replaceChildren(...Array.from(updated.childNodes));
+      form.querySelectorAll('input[data-task-sync]').forEach(input => {
+        const next = page.getElementById(input.id);
+        if (next) input.value = next.value;
+      });
       result.querySelectorAll('details').forEach((panel, index) => {
         panel.open = expanded[index] || false;
       });

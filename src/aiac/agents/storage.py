@@ -110,3 +110,13 @@ class JsonHistory:
         state = self.state_type()
         self.save(state)
         return state
+
+    def reset(self, snapshot_id: str) -> None:
+        with self.lock():
+            if not self.path("conversation.json").exists():
+                return
+            old = self.load()
+            if old.id != snapshot_id:
+                raise HistoryError("Данные уже заменены. Проверьте страницу перед сбросом.")
+            self.save(old, f"archive-{old.id}.json")
+            self.save(self.state_type(id=uuid4().hex))
