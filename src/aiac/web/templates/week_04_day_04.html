@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 4 · День 19</h1>
+<article>{{ description | safe }}</article>
+
+<section>
+  <h2>Отчёт по учебным заказам</h2>
+  <form action="{{ task.url }}/pipeline" method="post" data-async-task>
+    <label for="pipeline-mode">Режим</label>
+    <select id="pipeline-mode" name="pipeline_mode">
+      <option value="automatic"{% if pipeline_mode == 'automatic' %} selected{% endif %}>По заданной цепочке</option>
+      <option value="agent"{% if pipeline_mode == 'agent' %} selected{% endif %}>Через агента с моделью</option>
+    </select>
+    <label for="scenario">Сценарий</label>
+    <select id="scenario" name="scenario">
+      {% for value, label in [('success', 'Успешный проход'), ('empty', 'Пустая выборка'), ('processing_error', 'Ошибка обработки')] %}
+      <option value="{{ value }}"{% if pipeline_scenario == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Запустить цепочку</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <progress aria-label="Выполнение цепочки"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+
+<section id="task-result" aria-live="polite">
+  {% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+  {% if pipeline_report %}
+  {% if pipeline_report.model %}<p>Модель {{ pipeline_report.model }}</p>{% endif %}
+  {% if pipeline_report.file %}
+  <h2>Отчёт сохранён</h2>
+  <p><code>data/week_04/day_04/{{ pipeline_report.file.filename }}</code></p>
+  <p>Заказов <strong>{{ pipeline_report.summary.order_count }}</strong></p>
+  <ul>
+    {% for currency, amount in pipeline_report.summary.totals | dictsort %}
+    <li>{{ amount }} {{ currency }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <h2>Цепочка остановлена</h2>
+  <p><code>{{ pipeline_report.stopped_at }}</code> — {{ pipeline_report.reason }}</p>
+  {% endif %}
+
+  <h3>Вызовы MCP</h3>
+  {% set statuses = {'ok': 'Выполнено', 'empty': 'Пустой результат', 'error': 'Ошибка'} %}
+  {% for step in pipeline_report.steps %}
+  <details class="debug-panel">
+    <summary>{{ step.name }} · {{ statuses.get(step.status, 'Ожидание') }}</summary>
+    <p>Аргументы</p>
+    <pre><code>{{ step.arguments | tojson(indent=2) }}</code></pre>
+    {% if step.output is not none %}
+    <p>Результат</p>
+    <pre><code>{{ step.output | tojson(indent=2) }}</code></pre>
+    {% endif %}
+  </details>
+  {% else %}
+  <p>Вызовов инструментов нет.</p>
+  {% endfor %}
+  {% if pipeline_report.blocked_calls %}
+  <p>Отклонённые вызовы агента: {{ pipeline_report.blocked_calls | join(', ') }}.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<script src="{{ url_for('static', path='/task.js') }}?v=2" defer></script>
+{% endblock %}

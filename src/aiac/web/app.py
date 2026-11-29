@@ -33,6 +33,7 @@ from aiac.tasks.week_03 import day_05 as day_15
 from aiac.tasks.week_04 import day_01 as day_16
 from aiac.tasks.week_04 import day_02 as day_17
 from aiac.tasks.week_04 import day_03 as day_18
+from aiac.tasks.week_04 import day_04 as day_19
 
 WEB = Path(__file__).parent
 
@@ -97,6 +98,9 @@ def task_page(
     mcp_action: day_16.Action | None = None,
     order_report: day_17.Report | None = None,
     order_id: int = 1648,
+    pipeline_report: day_19.Report | None = None,
+    pipeline_scenario: day_19.Scenario = "success",
+    pipeline_mode: day_19.Mode = "automatic",
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
@@ -178,6 +182,8 @@ def task_page(
             if (task.week, task.day) == (4, 2)
             else "week_04_day_03.html"
             if (task.week, task.day) == (4, 3)
+            else "week_04_day_04.html"
+            if (task.week, task.day) == (4, 4)
             else "task.html"
         ),
         context={
@@ -186,6 +192,9 @@ def task_page(
             "mcp_action": mcp_action,
             "order_report": order_report,
             "order_id": order_id,
+            "pipeline_report": pipeline_report,
+            "pipeline_scenario": pipeline_scenario,
+            "pipeline_mode": pipeline_mode,
             "scheduler": getattr(request.app.state, "day_18_scheduler", None),
             "mcp_examples": day_16.EXAMPLES,
             "memory": memory,
@@ -262,7 +271,11 @@ def task_page(
         },
         status_code=status_code,
         headers={"Cache-Control": "no-store"}
-        if task.week == 3 or (task.week, task.day) == (4, 3) or mcp_report or order_report
+        if task.week == 3
+        or (task.week, task.day) == (4, 3)
+        or mcp_report
+        or order_report
+        or pipeline_report
         else None,
     )
 
@@ -323,7 +336,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if week == 3 or (week == 4 and day in (2, 3)):
+    if week == 3 or (week == 4 and day in (2, 3, 4)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -342,6 +355,29 @@ async def task_run(
             status_code=503,
         )
     return task_page(request, task, settings, prompt=prompt, result=asdict(result))
+
+
+@app.post("/weeks/4/days/4/pipeline", response_class=HTMLResponse)
+async def day_19_pipeline(
+    request: Request,
+    scenario: Annotated[day_19.Scenario, Form()],
+    pipeline_mode: Annotated[day_19.Mode, Form()] = "automatic",
+) -> HTMLResponse:
+    settings = Settings()
+    report = await day_19.execute(scenario, settings=settings if pipeline_mode == "agent" else None)
+    return task_page(
+        request,
+        get_task(4, 4),
+        settings,
+        pipeline_report=report,
+        pipeline_scenario=scenario,
+        pipeline_mode=pipeline_mode,
+        status_code=422
+        if report.steps and report.steps[-1].status == "error"
+        else 503
+        if report.reason and not report.steps
+        else 200,
+    )
 
 
 @app.post("/weeks/4/days/2/lookup", response_class=HTMLResponse)
