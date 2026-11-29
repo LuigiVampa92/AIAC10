@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 4 · День 20</h1>
+<article>{{ description | safe }}</article>
+
+<section>
+  <h2>Отчёт по заказу из файла</h2>
+  <form action="{{ task.url }}/orchestrate" method="post" data-async-task>
+    <label for="orchestration-mode">Режим</label>
+    <select id="orchestration-mode" name="orchestration_mode">
+      <option value="automatic"{% if orchestration_mode == 'automatic' %} selected{% endif %}>По заданному маршруту</option>
+      <option value="agent"{% if orchestration_mode == 'agent' %} selected{% endif %}>Через агента с моделью</option>
+    </select>
+    <label for="scenario">Сценарий</label>
+    <select id="scenario" name="scenario">
+      <option value="normal"{% if orchestration_scenario == 'normal' %} selected{% endif %}>Все серверы доступны</option>
+      <option value="reports_offline"{% if orchestration_scenario == 'reports_offline' %} selected{% endif %}>Сервер отчётов недоступен</option>
+    </select>
+    <button type="submit">Запустить</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <progress aria-label="Запуск MCP-серверов и выполнение запроса"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+
+<section id="task-result" aria-live="polite">
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+{% if orchestration %}
+  {% if orchestration.file %}
+  <h2>Отчёт сохранён</h2>
+  <p><code>data/week_04/day_04/{{ orchestration.file.filename }}</code></p>
+  {% elif orchestration.order %}
+  <h2>Заказ получен</h2>
+  {% else %}
+  <h2>Цепочка остановлена</h2>
+  {% endif %}
+  {% if orchestration.order %}
+  <p>Заказ № {{ orchestration.order.order_id }} · {{ orchestration.order.amount }} {{ orchestration.order.currency }}</p>
+  {% endif %}
+  {% if orchestration.error %}<p class="notice">{{ orchestration.error }}</p>{% endif %}
+  {% if orchestration.model %}<p>Модель {{ orchestration.model }}</p>{% endif %}
+
+  <h3>Серверы MCP</h3>
+  <ul>
+  {% for server in orchestration.servers %}
+    <li><code>{{ server.name }}</code> · {% if server.available %}соединение установлено{% if server.closed %} · сессия завершена{% endif %}{% else %}недоступен{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <details class="debug-panel">
+    <summary>Каталог инструментов</summary>
+    <table>
+      <thead><tr><th scope="col">Имя для модели</th><th scope="col">Сервер</th><th scope="col">Имя на сервере</th></tr></thead>
+      <tbody>
+        {% for row in orchestration.catalog %}
+        <tr><td><code>{{ row.alias }}</code></td><td>{{ row.server }}</td><td><code>{{ row.original }}</code></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+
+  <h3>Порядок вызовов</h3>
+  {% for call in orchestration.calls %}
+  <details class="debug-panel">
+    <summary>{{ loop.index }}. {{ call.name }}</summary>
+    <p>Аргументы</p>
+    <pre><code>{{ call.arguments | tojson(indent=2) }}</code></pre>
+    <p>Результат</p>
+    <pre><code>{{ call.output | tojson(indent=2) }}</code></pre>
+  </details>
+  {% else %}
+  <p>Вызовов инструментов нет.</p>
+  {% endfor %}
+  {% if orchestration.rejected %}
+  <p>Отклонённые вызовы агента: {{ orchestration.rejected | join(', ') }}.</p>
+  {% endif %}
+{% endif %}
+</section>
+<script src="{{ url_for('static', path='/task.js') }}?v=2" defer></script>
+{% endblock %}

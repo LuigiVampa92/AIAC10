@@ -66,9 +66,7 @@ def summarize_orders(orders: list[Order]) -> OrderSummary:
 @server.tool()
 def save_report(report: OrderSummary, run_id: UUID) -> SavedReport:
     """Атомарно сохранить сводку в JSON с уникальным именем запуска."""
-    directory = Path(os.environ.get("AIAC_DAY_19_DIRECTORY", str(DIRECTORY))).resolve()
-    if not directory.is_relative_to(ROOT):
-        raise ValueError("Каталог отчётов должен находиться внутри проекта.")
+    directory = report_directory()
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"report-{run_id.hex}.json"
     temporary = None
@@ -83,6 +81,22 @@ def save_report(report: OrderSummary, run_id: UUID) -> SavedReport:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
     return SavedReport(filename=target.name)
+
+
+def report_directory() -> Path:
+    directory = Path(os.environ.get("AIAC_DAY_19_DIRECTORY", str(DIRECTORY))).resolve()
+    if not directory.is_relative_to(ROOT):
+        raise ValueError("Каталог отчётов должен находиться внутри проекта.")
+    return directory
+
+
+@server.tool()
+def list_directory() -> list[str]:
+    """Показать имена последних сохранённых отчётов."""
+    reports = sorted(
+        report_directory().glob("report-*.json"), key=lambda path: path.stat().st_mtime
+    )
+    return [path.name for path in reports[-10:]]
 
 
 if __name__ == "__main__":

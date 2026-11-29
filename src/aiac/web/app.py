@@ -34,6 +34,7 @@ from aiac.tasks.week_04 import day_01 as day_16
 from aiac.tasks.week_04 import day_02 as day_17
 from aiac.tasks.week_04 import day_03 as day_18
 from aiac.tasks.week_04 import day_04 as day_19
+from aiac.tasks.week_04 import day_05 as day_20
 
 WEB = Path(__file__).parent
 
@@ -101,6 +102,9 @@ def task_page(
     pipeline_report: day_19.Report | None = None,
     pipeline_scenario: day_19.Scenario = "success",
     pipeline_mode: day_19.Mode = "automatic",
+    orchestration: day_20.Report | None = None,
+    orchestration_scenario: day_20.Scenario = "normal",
+    orchestration_mode: day_20.Mode = "automatic",
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
@@ -184,6 +188,8 @@ def task_page(
             if (task.week, task.day) == (4, 3)
             else "week_04_day_04.html"
             if (task.week, task.day) == (4, 4)
+            else "week_04_day_05.html"
+            if (task.week, task.day) == (4, 5)
             else "task.html"
         ),
         context={
@@ -195,6 +201,9 @@ def task_page(
             "pipeline_report": pipeline_report,
             "pipeline_scenario": pipeline_scenario,
             "pipeline_mode": pipeline_mode,
+            "orchestration": orchestration,
+            "orchestration_scenario": orchestration_scenario,
+            "orchestration_mode": orchestration_mode,
             "scheduler": getattr(request.app.state, "day_18_scheduler", None),
             "mcp_examples": day_16.EXAMPLES,
             "memory": memory,
@@ -276,6 +285,7 @@ def task_page(
         or mcp_report
         or order_report
         or pipeline_report
+        or orchestration
         else None,
     )
 
@@ -336,7 +346,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if week == 3 or (week == 4 and day in (2, 3, 4)):
+    if week == 3 or (week == 4 and day in (2, 3, 4, 5)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -355,6 +365,26 @@ async def task_run(
             status_code=503,
         )
     return task_page(request, task, settings, prompt=prompt, result=asdict(result))
+
+
+@app.post("/weeks/4/days/5/orchestrate", response_class=HTMLResponse)
+async def day_20_orchestrate(
+    request: Request,
+    scenario: Annotated[day_20.Scenario, Form()],
+    orchestration_mode: Annotated[day_20.Mode, Form()] = "automatic",
+) -> HTMLResponse:
+    settings = Settings()
+    report = await day_20.execute(
+        scenario, settings=settings if orchestration_mode == "agent" else None
+    )
+    return task_page(
+        request,
+        get_task(4, 5),
+        settings,
+        orchestration=report,
+        orchestration_scenario=scenario,
+        orchestration_mode=orchestration_mode,
+    )
 
 
 @app.post("/weeks/4/days/4/pipeline", response_class=HTMLResponse)
