@@ -1,5 +1,7 @@
+import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,9 +32,28 @@ from aiac.tasks.week_03 import day_04 as day_14
 from aiac.tasks.week_03 import day_05 as day_15
 from aiac.tasks.week_04 import day_01 as day_16
 from aiac.tasks.week_04 import day_02 as day_17
+from aiac.tasks.week_04 import day_03 as day_18
 
 WEB = Path(__file__).parent
-app = FastAPI(title="AIAC · 35 заданий")
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    scheduler = day_18.Scheduler()
+    application.state.day_18_scheduler = scheduler
+    stop = asyncio.Event()
+    worker = asyncio.create_task(scheduler.run(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        try:
+            await worker
+        finally:
+            del application.state.day_18_scheduler
+
+
+app = FastAPI(title="AIAC · 35 заданий", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
 
 
@@ -155,6 +176,8 @@ def task_page(
             if (task.week, task.day) == (4, 1)
             else "week_04_day_02.html"
             if (task.week, task.day) == (4, 2)
+            else "week_04_day_03.html"
+            if (task.week, task.day) == (4, 3)
             else "task.html"
         ),
         context={
@@ -163,6 +186,7 @@ def task_page(
             "mcp_action": mcp_action,
             "order_report": order_report,
             "order_id": order_id,
+            "scheduler": getattr(request.app.state, "day_18_scheduler", None),
             "mcp_examples": day_16.EXAMPLES,
             "memory": memory,
             "personalization": personalization,
@@ -238,7 +262,7 @@ def task_page(
         },
         status_code=status_code,
         headers={"Cache-Control": "no-store"}
-        if task.week == 3 or mcp_report or order_report
+        if task.week == 3 or (task.week, task.day) == (4, 3) or mcp_report or order_report
         else None,
     )
 
@@ -246,6 +270,18 @@ def task_page(
 @app.get("/weeks/{week}/days/{day}", response_class=HTMLResponse)
 async def task_detail(request: Request, week: int, day: int) -> HTMLResponse:
     return task_page(request, get_task(week, day), Settings())
+
+
+@app.post("/weeks/4/days/3/demo", response_class=HTMLResponse)
+async def day_18_demo(
+    request: Request, demo_action: Annotated[day_18.DemoAction, Form()]
+) -> HTMLResponse:
+    scheduler: day_18.Scheduler | None = getattr(request.app.state, "day_18_scheduler", None)
+    if scheduler is not None:
+        await scheduler.demo_control(demo_action)
+    return task_page(
+        request, get_task(4, 3), Settings(), status_code=200 if scheduler is not None else 503
+    )
 
 
 @app.post("/weeks/{week}/days/{day}", response_class=HTMLResponse)
@@ -287,7 +323,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if week == 3 or (week, day) == (4, 2):
+    if week == 3 or (week == 4 and day in (2, 3)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )

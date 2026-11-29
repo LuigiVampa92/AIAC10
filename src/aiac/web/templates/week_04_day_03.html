@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 4 · День 18</h1>
+<article>{{ description | safe }}</article>
+
+{% if scheduler %}
+<form action="{{ task.url }}/demo" method="post" data-async-task>
+  <button type="submit" name="demo_action" value="reset" data-success="Началась новая демонстрация.">Начать заново</button>
+  <button type="submit" name="demo_action" value="change_amounts" data-success="Суммы изменятся в следующем снимке.">Изменить суммы</button>
+</form>
+<div class="request-progress" data-request-progress hidden>
+  <progress aria-label="Обновление параметров демонстрации"></progress>
+</div>
+<p data-request-status role="status" aria-live="polite"></p>
+{% endif %}
+
+<section id="task-result">
+  <h2>Фоновый сбор заказов</h2>
+  {% if scheduler %}
+  <p>Сбор каждые {{ scheduler.collect_every }} с. Сводка каждые {{ scheduler.report_every }} с за последние {{ scheduler.window.total_seconds() | int }} с.</p>
+  <p>Снимков сохранено {% if scheduler.demo_started %}с начала демонстрации{% else %}с запуска сервера{% endif %} <strong>{{ scheduler.saved_runs }}</strong></p>
+  <p>Суммы при следующем сборе: {% if scheduler.amounts_increased %}на 10 больше в валюте каждого заказа{% else %}обычные{% endif %}.</p>
+  {% if scheduler.last_snapshot %}
+  {% set snapshot = scheduler.last_snapshot %}
+  <h2>Последний снимок</h2>
+  <p><time datetime="{{ snapshot.collected_at.isoformat() }}">{{ snapshot.collected_at.strftime('%H:%M:%S UTC') }}</time></p>
+  <ul>
+    {% for order in snapshot.orders %}
+    <li>Заказ № {{ order.order_id }} · {{ order.amount }} {{ order.currency }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% for job, error in scheduler.errors.items() %}
+  <p class="notice">{{ job }} — {{ error }}</p>
+  {% endfor %}
+  {% if scheduler.summary %}
+  {% set summary = scheduler.summary %}
+  <h2>Последняя сводка</h2>
+  <p>Период с {{ summary.start.strftime('%H:%M:%S') }} по {{ summary.end.strftime('%H:%M:%S UTC') }}</p>
+  <p>Снимков <strong>{{ summary.snapshots }}</strong> · Записей о заказах <strong>{{ summary.orders }}</strong></p>
+  {% if summary.totals %}
+  <table>
+    <caption>Суммы по всем снимкам периода</caption>
+    <thead><tr><th scope="col">Валюта</th><th scope="col">Сумма</th></tr></thead>
+    <tbody>
+      {% for currency, amount in summary.totals | dictsort %}
+      <tr><td>{{ currency }}</td><td>{{ '%.2f' | format(amount) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>В этом периоде нет сохранённых снимков.</p>
+  {% endif %}
+  {% else %}
+  <p>Ожидается первая сводка.</p>
+  {% endif %}
+  {% else %}
+  <p>Планировщик недоступен.</p>
+  {% endif %}
+</section>
+<p id="day-18-refresh-error" role="status" hidden>Не удалось обновить сводку.</p>
+<script src="{{ url_for('static', path='/task.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', path='/week_04_day_03.js') }}?v=2" defer></script>
+{% endblock %}
