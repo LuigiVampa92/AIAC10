@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 4 · День 16</h1>
+<article>{{ description | safe }}</article>
+
+<section>
+  <h2>Filesystem MCP</h2>
+  <form action="{{ task.url }}" method="post" data-async-task>
+    <label for="mcp-action">Режим</label>
+    <select id="mcp-action" name="mcp_action">
+      <option value="mixed"{% if mcp_action == 'mixed' %} selected{% endif %}>MCP и локальный конвертер</option>
+      <option value="external"{% if mcp_action == 'external' %} selected{% endif %}>Только инструмент MCP</option>
+      <option value="probe"{% if mcp_action == 'probe' %} selected{% endif %}>Проверка соединения без модели</option>
+    </select>
+    <label for="prompt">Запрос к агенту</label>
+    <textarea id="prompt" name="prompt" required maxlength="4000" rows="4">{{ prompt or mcp_examples.mixed }}</textarea>
+    <p>Пример для режима «Только инструмент MCP» — {{ mcp_examples.external }}</p>
+    <button type="submit">Запустить</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <progress aria-label="Ожидание результата"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+
+<div id="task-result" aria-live="polite">
+  {% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+  {% if mcp_report %}
+    {% if mcp_report.error %}<p role="alert" class="notice">{{ mcp_report.error }}</p>{% endif %}
+    {% if mcp_report.server %}
+    <section>
+      <h2>Соединение установлено</h2>
+      <p>{{ mcp_report.server }} · MCP {{ mcp_report.protocol }}</p>
+      <details class="debug-panel" open>
+        <summary>Инструменты сервера · {{ mcp_report.tools | length }}</summary>
+        <ul>{% for name in mcp_report.tools %}<li><code>{{ name }}</code></li>{% endfor %}</ul>
+      </details>
+    </section>
+    {% endif %}
+    {% if mcp_report.agent %}
+    <section>
+      <h2>Ответ агента</h2>
+      <p>{{ mcp_report.agent.model }} · {{ mcp_report.agent.seconds }} с</p>
+      {% if mcp_report.agent.text %}<pre>{{ mcp_report.agent.text }}</pre>{% endif %}
+      {% for step in mcp_report.agent.steps %}
+      <details class="debug-panel">
+        <summary>Шаг {{ step.number }} · тело запроса к модели</summary>
+        <pre><code>{{ step.request | tojson(indent=2) }}</code></pre>
+      </details>
+      {% for tool in step.tools %}
+      <details class="debug-panel">
+        <summary>{{ tool.name }} · {% if tool.name == 'read_text_file' %}Filesystem MCP{% else %}локальный инструмент{% endif %}</summary>
+        <pre><code>{{ tool | tojson(indent=2) }}</code></pre>
+      </details>
+      {% endfor %}
+      {% endfor %}
+    </section>
+    {% endif %}
+  {% endif %}
+</div>
+<script src="{{ url_for('static', path='/task.js') }}" defer></script>
+{% endblock %}

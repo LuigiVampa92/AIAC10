@@ -28,6 +28,7 @@ from aiac.tasks.week_03 import day_02 as day_12
 from aiac.tasks.week_03 import day_03 as day_13
 from aiac.tasks.week_03 import day_04 as day_14
 from aiac.tasks.week_03 import day_05 as day_15
+from aiac.tasks.week_04 import day_01 as day_16
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -70,6 +71,8 @@ def task_page(
     result: dict[str, str] | None = None,
     error: str | None = None,
     request_json: str = "",
+    mcp_report: day_16.Report | None = None,
+    mcp_action: day_16.Action | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
@@ -145,10 +148,15 @@ def task_page(
             if (task.week, task.day) == (3, 4)
             else "week_03_day_05.html"
             if (task.week, task.day) == (3, 5)
+            else "week_04_day_01.html"
+            if (task.week, task.day) == (4, 1)
             else "task.html"
         ),
         context={
             "task": task,
+            "mcp_report": mcp_report,
+            "mcp_action": mcp_action,
+            "mcp_examples": day_16.EXAMPLES,
             "memory": memory,
             "personalization": personalization,
             "lifecycle": lifecycle,
@@ -222,7 +230,7 @@ def task_page(
             ),
         },
         status_code=status_code,
-        headers={"Cache-Control": "no-store"} if task.week == 3 else None,
+        headers={"Cache-Control": "no-store"} if task.week == 3 or mcp_report else None,
     )
 
 
@@ -237,9 +245,31 @@ async def task_run(
     week: int,
     day: int,
     prompt: Annotated[str, Form(min_length=1, max_length=4000)],
+    mcp_action: Annotated[day_16.Action | None, Form()] = None,
 ) -> HTMLResponse:
     task = get_task(week, day)
     settings = Settings()
+    if (week, day) == (4, 1):
+        if mcp_action is None or not prompt.strip():
+            return task_page(
+                request,
+                task,
+                settings,
+                prompt=prompt,
+                error="Выберите режим и заполните запрос.",
+                status_code=422,
+            )
+        action = mcp_action
+        report = await day_16.execute(action, prompt, settings)
+        return task_page(
+            request,
+            task,
+            settings,
+            prompt=prompt,
+            mcp_report=report,
+            mcp_action=action,
+            status_code=503 if report.error else 200,
+        )
     if (week == 1 and day in (2, 3, 4, 5)) or week == 2:
         return task_page(
             request,

@@ -61,6 +61,9 @@ class SimpleAgent:
         tools: list[str] | None = None,
         *,
         before_call: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None,
+        external_tools: list[dict[str, Any]] | None = None,
+        execute_external: Callable[[str, str], Awaitable[dict[str, Any]]] | None = None,
+        instructions: str | None = None,
         max_context_chars: int = MAX_CONTEXT_CHARS,
         max_prompt_chars: int = 4000,
     ) -> None:
@@ -73,6 +76,15 @@ class SimpleAgent:
         )
         if any(name not in {s["name"] for s in SCHEMAS} for name in self.tools):
             raise ValueError("Неизвестный инструмент.")
+        self.schemas = [s for s in SCHEMAS if s["name"] in self.tools]
+        external_names = {schema["name"] for schema in external_tools or []}
+        if external_names & set(self.tools) or len(external_names) != len(external_tools or []):
+            raise ValueError("Имена инструментов должны быть уникальными.")
+        if external_names and execute_external is None:
+            raise ValueError("Требуется обработчик внешних инструментов.")
+        self.schemas.extend(external_tools or [])
+        self.external_names = external_names
+        self.execute_external = execute_external
         self.instructions = INSTRUCTIONS + (
             " Если пользователь спрашивает текущее время, обязательно получи его через "
             "доступный current_time и используй результат локальной функции."
@@ -83,6 +95,8 @@ class SimpleAgent:
             "Не возвращай null или фразу о неизвестном времени в timestamp. "
             "Это предположительная метка, а не результат проверки часов."
         )
+        if instructions is not None:
+            self.instructions = instructions
 
     async def run(
         self,
@@ -122,7 +136,7 @@ class SimpleAgent:
                         "model": self.settings.aiac_llm_model,
                         "input": replay_input(result.history),
                         "instructions": self.instructions,
-                        "tools": deepcopy([s for s in SCHEMAS if s["name"] in self.tools]),
+                        "tools": deepcopy(self.schemas),
                         "tool_choice": "auto",
                         "parallel_tool_calls": False,
                         "max_output_tokens": MAX_OUTPUT_TOKENS,
@@ -199,7 +213,7 @@ class SimpleAgent:
                         or not call_id
                         or call_id in seen_ids
                         or not isinstance(name, str)
-                        or name not in self.tools
+                        or (name not in self.tools and name not in self.external_names)
                         or not isinstance(arguments, str)
                     ):
                         result.status, result.error = (
@@ -208,7 +222,10 @@ class SimpleAgent:
                         )
                         break
                     seen_ids.add(call_id)
-                    answer = execute_tool(name, arguments)
+                    if self.execute_external and name in self.external_names:
+                        answer = await self.execute_external(name, arguments)
+                    else:
+                        answer = execute_tool(name, arguments)
                     step["tools"].append(
                         {"call_id": call_id, "name": name, "arguments": arguments, "output": answer}
                     )
