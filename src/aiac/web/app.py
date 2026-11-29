@@ -29,6 +29,7 @@ from aiac.tasks.week_03 import day_03 as day_13
 from aiac.tasks.week_03 import day_04 as day_14
 from aiac.tasks.week_03 import day_05 as day_15
 from aiac.tasks.week_04 import day_01 as day_16
+from aiac.tasks.week_04 import day_02 as day_17
 
 WEB = Path(__file__).parent
 app = FastAPI(title="AIAC · 35 заданий")
@@ -73,6 +74,8 @@ def task_page(
     request_json: str = "",
     mcp_report: day_16.Report | None = None,
     mcp_action: day_16.Action | None = None,
+    order_report: day_17.Report | None = None,
+    order_id: int = 1648,
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
@@ -150,12 +153,16 @@ def task_page(
             if (task.week, task.day) == (3, 5)
             else "week_04_day_01.html"
             if (task.week, task.day) == (4, 1)
+            else "week_04_day_02.html"
+            if (task.week, task.day) == (4, 2)
             else "task.html"
         ),
         context={
             "task": task,
             "mcp_report": mcp_report,
             "mcp_action": mcp_action,
+            "order_report": order_report,
+            "order_id": order_id,
             "mcp_examples": day_16.EXAMPLES,
             "memory": memory,
             "personalization": personalization,
@@ -230,7 +237,9 @@ def task_page(
             ),
         },
         status_code=status_code,
-        headers={"Cache-Control": "no-store"} if task.week == 3 or mcp_report else None,
+        headers={"Cache-Control": "no-store"}
+        if task.week == 3 or mcp_report or order_report
+        else None,
     )
 
 
@@ -278,7 +287,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if week == 3:
+    if week == 3 or (week, day) == (4, 2):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -297,6 +306,24 @@ async def task_run(
             status_code=503,
         )
     return task_page(request, task, settings, prompt=prompt, result=asdict(result))
+
+
+@app.post("/weeks/4/days/2/lookup", response_class=HTMLResponse)
+async def day_17_lookup(
+    request: Request,
+    order_id: Annotated[int, Form(ge=1, le=999999)],
+    action: Annotated[day_17.Action, Form()],
+) -> HTMLResponse:
+    settings = Settings()
+    report = await day_17.execute(action, order_id, settings)
+    return task_page(
+        request,
+        get_task(4, 2),
+        settings,
+        order_report=report,
+        order_id=order_id,
+        status_code=503 if report.error else 200,
+    )
 
 
 @app.post("/weeks/3/days/1/memory")

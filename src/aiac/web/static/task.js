@@ -28,7 +28,8 @@
     status.textContent = 'Запрос отправляется. Можно продолжать просматривать страницу.';
 
     try {
-      const response = await fetch(button.getAttribute('formaction') || form.action, {
+      const endpoint = button.getAttribute('formaction') || form.getAttribute('action');
+      const response = await fetch(endpoint, {
         method: 'POST',
         body,
         headers: { Accept: 'text/html' },

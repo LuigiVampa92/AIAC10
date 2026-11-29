@@ -80,3 +80,59 @@ test('shared async form submits the selected action and updates results after pr
   await question;
   assert.deepEqual(result.children, ['ответ модели']);
 });
+
+test('order form reads the URL from the action attribute when submit buttons shadow it', async () => {
+  const endpoint = '/weeks/4/days/2/lookup';
+  const buttons = ['direct', 'agent'].map(value => ({
+    name: 'action', value, dataset: {}, textContent: value, getAttribute: () => null,
+  }));
+  const form = {
+    action: buttons,
+    getAttribute: name => name === 'action' ? endpoint : null,
+    querySelectorAll: selector => selector === 'button[type="submit"]' ? buttons : [],
+    addEventListener: (_, callback) => { form.submit = callback; },
+  };
+  const result = {
+    querySelectorAll: () => [], setAttribute() {},
+    replaceChildren: (...children) => { result.children = children; },
+  };
+  const progress = { hidden: true };
+  const status = {};
+  const document = {
+    querySelectorAll: () => [],
+    querySelector: selector => ({
+      '[data-async-task]': form,
+      '[data-request-progress]': progress,
+      '[data-request-status]': status,
+    })[selector],
+    getElementById: () => result,
+  };
+  const requests = [];
+  const fetch = async (url, { body }) => {
+    requests.push([url, ...body.entries()]);
+    return { ok: true, text: async () => 'Итого 37.40 USD' };
+  };
+  vm.runInNewContext(source, {
+    document, window: { fetch }, fetch,
+    FormData: class extends FormData {
+      constructor() {
+        super();
+        this.append('order_id', '1648');
+      }
+    },
+    DOMParser: class {
+      parseFromString(html) {
+        return { getElementById: () => ({ childNodes: [html] }) };
+      }
+    },
+  });
+
+  for (const submitter of buttons) {
+    await form.submit({ submitter, preventDefault() {} });
+  }
+  assert.deepEqual(requests, [
+    [endpoint, ['order_id', '1648'], ['action', 'direct']],
+    [endpoint, ['order_id', '1648'], ['action', 'agent']],
+  ]);
+  assert.deepEqual(result.children, ['Итого 37.40 USD']);
+});

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 4 · День 17</h1>
+<article>{{ description | safe }}</article>
+
+<section>
+  <h2>Поиск заказа</h2>
+  <form action="{{ task.url }}/lookup" method="post" data-async-task>
+    <label for="order-id">Номер заказа</label>
+    <input id="order-id" name="order_id" type="number" min="1" max="999999" step="1" value="{{ order_id }}" required>
+    <p>Учебные заказы № 1648 и № 1721.</p>
+    <button type="submit" name="action" value="direct">Вызвать MCP без модели</button>
+    <button type="submit" name="action" value="agent">Спросить агента</button>
+  </form>
+  <div class="request-progress" data-request-progress hidden>
+    <progress aria-label="Ожидание результата"></progress>
+  </div>
+  <p data-request-status role="status" aria-live="polite"></p>
+</section>
+
+<div id="task-result" aria-live="polite">
+  {% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+  {% if order_report %}
+  <section>
+    {% if order_report.error %}<p role="alert" class="notice">{{ order_report.error }}</p>{% endif %}
+    {% if order_report.result and not order_report.error %}
+      {% if order_report.result.error %}
+      <p class="notice">{{ order_report.result.message }}</p>
+      {% else %}
+      <h2>Заказ № {{ order_report.result.order_id }}</h2>
+      <p>Итого {{ order_report.result.amount }} {{ order_report.result.currency }}</p>
+      {% endif %}
+      <details class="debug-panel">
+        <summary>Результат get_order</summary>
+        <pre><code>{{ order_report.result | tojson(indent=2) }}</code></pre>
+      </details>
+    {% endif %}
+    {% if order_report.agent %}
+    <h2>Ответ агента</h2>
+    {% if order_report.agent.text %}<pre>{{ order_report.agent.text }}</pre>{% endif %}
+    {% for step in order_report.agent.steps %}
+    {% for tool in step.tools %}
+    <details class="debug-panel">
+      <summary>{{ tool.name }} · MCP</summary>
+      <pre><code>{{ tool | tojson(indent=2) }}</code></pre>
+    </details>
+    {% endfor %}
+    {% endfor %}
+    {% endif %}
+    {% if order_report.schema %}
+    <details class="debug-panel">
+      <summary>Схема get_order</summary>
+      <pre><code>{{ order_report.schema.parameters | tojson(indent=2) }}</code></pre>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<script src="{{ url_for('static', path='/task.js') }}?v=2" defer></script>
+{% endblock %}

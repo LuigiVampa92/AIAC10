@@ -35,11 +35,15 @@ def test_each_day_has_page_and_separate_module(client: TestClient, week: int, da
         assert ("Слои памяти" in response.text) == (day == 1)
         assert client.post(task.url, data={"prompt": "Привет"}).status_code == 422
         return
-    assert 'action="' + task.url + '"' in response.text
+    form_action = task.url + ("/lookup" if (week, day) == (4, 2) else "")
+    assert f'action="{form_action}"' in response.text
     run = client.post(task.url, data={"prompt": "Привет"})
     if (week, day) == (4, 1):
         assert run.status_code == 422
         assert "Выберите режим" in run.text
+        return
+    if (week, day) == (4, 2):
+        assert run.status_code == 422
         return
     if (week == 1 and day in (2, 3, 4, 5)) or (week == 2 and day in (1, 2, 3, 4, 5)):
         assert run.status_code == 422
