@@ -39,6 +39,7 @@ from aiac.tasks.week_04 import day_05 as day_20
 from aiac.tasks.week_05 import day_01 as day_21
 from aiac.tasks.week_05 import day_02 as day_22
 from aiac.tasks.week_05 import day_03 as day_23
+from aiac.tasks.week_05 import day_04 as day_24
 
 WEB = Path(__file__).parent
 
@@ -208,10 +209,13 @@ def task_page(
             if (task.week, task.day) == (5, 2)
             else "week_05_day_03.html"
             if (task.week, task.day) == (5, 3)
+            else "week_05_day_04.html"
+            if (task.week, task.day) == (5, 4)
             else "task.html"
         ),
         context={
             "day_22_questions": day_22.questions() if (task.week, task.day) == (5, 2) else [],
+            "day_24_questions": day_24.examples() if (task.week, task.day) == (5, 4) else [],
             "rag_comparison": rag_comparison,
             "indexing": indexing,
             "task": task,
@@ -367,7 +371,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if (week == 5 and day in (1, 2, 3)) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
+    if (week == 5 and day in (1, 2, 3, 4)) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -1146,3 +1150,28 @@ async def day_23_compare(
     except ModelError as exc:
         return task_page(request, get_task(5, 3), settings, error=str(exc), status_code=503)
     return task_page(request, get_task(5, 3), settings, rag_comparison=report)
+
+
+@app.post("/weeks/5/days/4/answer", response_class=HTMLResponse)
+async def day_24_answer(
+    request: Request,
+    question: Annotated[str, Form(max_length=2000)],
+    threshold: Annotated[float, Form(ge=-1, le=1)] = 0.3,
+) -> HTMLResponse:
+    settings = Settings()
+    try:
+        report = await day_24.answer(question, threshold, settings)
+    except (OSError, ValueError):
+        return task_page(
+            request,
+            get_task(5, 4),
+            settings,
+            prompt=question,
+            error="Не удалось прочитать индекс или сохранить результат.",
+            status_code=409,
+        )
+    except ModelError as exc:
+        return task_page(
+            request, get_task(5, 4), settings, prompt=question, error=str(exc), status_code=503
+        )
+    return task_page(request, get_task(5, 4), settings, prompt=question, rag_comparison=report)

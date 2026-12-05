@@ -1,0 +1,218 @@
+[
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Какую сумму Дантес нашёл в сокровищнице на острове Монте-Кристо?",
+    "threshold": 0.19,
+    "refused_by_threshold": false,
+    "run_id": "d4c3dab9b3974d9db60ff59b353b4c06",
+    "report_sha256": "7cbbde1143d141498bd3f9fc02df6ecbb1c11cbfe373988f2c717295c7844cb0"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "question": "Чему аббат Фариа научил Дантеса в заключении?",
+    "threshold": 1.0,
+    "refused_by_threshold": true,
+    "run_id": "3abf8faef4484668a037ed0a69939017",
+    "report_sha256": "805681f27f31900f5eb77e6b2b640267989815c5af72e14d3fd6a8c9ed7ede09"
+  },
+  {
+    "answer": "Капитана звали Леклер.",
+    "unknown": false,
+    "model_unknown": false,
+    "citations": [
+      {
+        "chunk_id": "structure:chapter_01.txt:1673:3527",
+        "quote": "капитана Леклера",
+        "verified": true,
+        "source": "https://www.lib.ru/INOOLD/DUMA/montekristo1.txt",
+        "section": "I. МАРСЕЛЬ. ПРИБЫТИЕ"
+      }
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Как звали умершего капитана?",
+    "threshold": 0.3,
+    "refused_by_threshold": false,
+    "run_id": "503960f703c04702ab07154b199fc730",
+    "report_sha256": "9eaf06a1eac3dcfe71090fe59270a6753f423ee7c933837b03cdf483db8d3d09"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Как Дантес выбрался из замка Иф?",
+    "threshold": 0.3,
+    "refused_by_threshold": false,
+    "run_id": "49fe606142e3493bb7960bcb4e3abd9b",
+    "report_sha256": "481675791a794259b7569239fce6ae6392607a461fd1a6ff6a387c52eb540f04"
+  },
+  {
+    "answer": "От нервной горячки.",
+    "unknown": false,
+    "model_unknown": false,
+    "citations": [
+      {
+        "chunk_id": "structure:chapter_01.txt:1673:3527",
+        "quote": "умер от нервной горячки",
+        "verified": true,
+        "source": "https://www.lib.ru/INOOLD/DUMA/montekristo1.txt",
+        "section": "I. МАРСЕЛЬ. ПРИБЫТИЕ"
+      }
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "От какой болезни умер капитан Леклер?",
+    "threshold": 0.3,
+    "refused_by_threshold": false,
+    "run_id": "d875308af9e14069b739538188696dfc",
+    "report_sha256": "db8a193ac0c50e98575fd3b781c1972dd133c2728f06ff60ad92d76324ec6685"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "question": "На каком корабле прибыл Дантес?",
+    "threshold": 1.0,
+    "refused_by_threshold": true,
+    "run_id": "15cead0ea11d47a1bb9f79daf54b0264",
+    "report_sha256": "becbd149ae33828cfe1c5670b8586f8438f382514c167a5bcf8062f5041d77ec"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": false,
+    "citations": [
+      {
+        "chunk_id": "structure:chapter_01.txt:1673:3527",
+        "quote": "у Чивита-Веккии мы лишились нашего славного капитана Леклера.",
+        "verified": false,
+        "source": "https://www.lib.ru/INOOLD/DUMA/montekristo1.txt",
+        "section": "I. МАРСЕЛЬ. ПРИБЫТИЕ"
+      }
+    ],
+    "invalid_citations": 1,
+    "validation_error": "Ответ отклонён: нет подтверждённых цитат.",
+    "model": "gpt-6-luna",
+    "question": "Как звали умершего капитана?",
+    "threshold": 0.27,
+    "refused_by_threshold": false,
+    "run_id": "75691a768ad248e2a80a0d272aa05d47",
+    "report_sha256": "97474055f1f4b06d6d94148d48a717530952027211362fbccc6df05aafcb21f7"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Как Дантес выбрался из замка Иф?",
+    "threshold": 0.25,
+    "refused_by_threshold": false,
+    "run_id": "f84573c4213f44ada8633f5e22c9c7b3",
+    "report_sha256": "da12a62bdbbaf01caf79d858f2b0fe0b5478436e3eb3d289f3262587de41190b"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "question": "Какой предмет Дантес привёз вдове капитана вместе со шпагой?",
+    "threshold": 1.0,
+    "refused_by_threshold": true,
+    "run_id": "960ee095be7b4868b03c45a9c4f12cce",
+    "report_sha256": "f248bad910b2ad400707c9dc318f7e41d6c8d55e47bf3135e6aa33f5dd7a8242"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "question": "Как звали умершего капитана?",
+    "threshold": 1.0,
+    "refused_by_threshold": true,
+    "run_id": "121cb88e31c94ed8b627ccfe3d21336f",
+    "report_sha256": "8231a0c5bf18df810e9169aad9f84063359e53c8b05a6c665b220cc25985826e"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Как Дантес выбрался из замка Иф?",
+    "threshold": 0.19,
+    "refused_by_threshold": false,
+    "run_id": "5f804499f1264d6082ad6e7842274ad5",
+    "report_sha256": "f3b2252130acbf1880f5f2e5077464079462ad0dc3e046cc82de11fbee6e5b42"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "question": "Чему аббат Фариа научил Дантеса в заключении?",
+    "threshold": 0.52,
+    "refused_by_threshold": true,
+    "run_id": "e3ecaf18b50c472287b09bcb6f6730fc",
+    "report_sha256": "da3b963bb41f7981258ffcaf471dac650de7cf3dfc3e62d46f162831b85be79f"
+  },
+  {
+    "answer": "Не знаю: в найденном контексте недостаточно сведений. Уточните вопрос по главам I–VII.",
+    "unknown": true,
+    "model_unknown": true,
+    "citations": [
+
+    ],
+    "invalid_citations": 0,
+    "validation_error": null,
+    "model": "gpt-6-luna",
+    "question": "Чему аббат Фариа научил Дантеса в заключении?",
+    "threshold": 0.3,
+    "refused_by_threshold": false,
+    "run_id": "72251ab498684908ac3cb14e7a285788",
+    "report_sha256": "d62ae54fa64454b859a56213f936c746d7fdd52bb9f4a21d6b8f92479a8e9d76"
+  }
+]
