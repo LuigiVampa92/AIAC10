@@ -1,0 +1,274 @@
+[
+  {
+    "run_id": "9ee7b4b436674f52bd3acb4dfe3963cc",
+    "sha256": "74e127f55bba1d3f5fa6a6c11ac11d84214203dd7ba139c85d5ad2a95a4cf705",
+    "threshold": 0.54,
+    "before": 15,
+    "after": 4,
+    "model": "gpt-6-luna",
+    "embedding_model": "text-embedding-3-small",
+    "completed_questions": 10,
+    "metrics": [
+      {
+        "strategy": "fixed",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 35
+      },
+      {
+        "strategy": "fixed",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 0,
+        "outside_reference": 2
+      },
+      {
+        "strategy": "fixed",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 34
+      },
+      {
+        "strategy": "fixed",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 3,
+        "outside_reference": 37
+      },
+      {
+        "strategy": "structure",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 34
+      },
+      {
+        "strategy": "structure",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 1,
+        "outside_reference": 3
+      },
+      {
+        "strategy": "structure",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 35
+      },
+      {
+        "strategy": "structure",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 35
+      }
+    ]
+  },
+  {
+    "run_id": "d91d8d05bfdf4872add390191762c918",
+    "sha256": "cc4044ec27a2d90279022acf3b62a8da79536b4802287d4f7b6f6b840c04fe9b",
+    "threshold": 0.3,
+    "before": 10,
+    "after": 5,
+    "model": "gpt-6-luna",
+    "embedding_model": "text-embedding-3-small",
+    "completed_questions": 10,
+    "metrics": [
+      {
+        "strategy": "fixed",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 45
+      },
+      {
+        "strategy": "fixed",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 44
+      },
+      {
+        "strategy": "fixed",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 44
+      },
+      {
+        "strategy": "fixed",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 3,
+        "outside_reference": 47
+      },
+      {
+        "strategy": "structure",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 44
+      },
+      {
+        "strategy": "structure",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 41
+      },
+      {
+        "strategy": "structure",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 7,
+        "outside_reference": 43
+      },
+      {
+        "strategy": "structure",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 4,
+        "outside_reference": 46
+      }
+    ]
+  },
+  {
+    "run_id": "962d1b5160834cafa7b5f3090d14ca72",
+    "sha256": "2b1b19012c9035e8c52e5d6b2c95bc8c48b82521dc106ae91f3c2e5586ac4882",
+    "threshold": 0.15,
+    "before": 4,
+    "after": 2,
+    "model": "gpt-6-luna",
+    "embedding_model": "text-embedding-3-small",
+    "completed_questions": 10,
+    "metrics": [
+      {
+        "strategy": "fixed",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 3,
+        "outside_reference": 17
+      },
+      {
+        "strategy": "fixed",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 3,
+        "outside_reference": 17
+      },
+      {
+        "strategy": "fixed",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 4,
+        "outside_reference": 16
+      },
+      {
+        "strategy": "fixed",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 2,
+        "outside_reference": 18
+      },
+      {
+        "strategy": "structure",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 14
+      },
+      {
+        "strategy": "structure",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 14
+      },
+      {
+        "strategy": "structure",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 7,
+        "outside_reference": 13
+      },
+      {
+        "strategy": "structure",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 3,
+        "outside_reference": 17
+      }
+    ]
+  },
+  {
+    "run_id": "690388883f9e49d1a87e410897a91fec",
+    "sha256": "22b5032b82a04d8c9826a7f0979f10a804e8e6ffc92716a293b13e065f3fa239",
+    "threshold": 0.24,
+    "before": 16,
+    "after": 3,
+    "model": "gpt-6-luna",
+    "embedding_model": "text-embedding-3-small",
+    "completed_questions": 10,
+    "metrics": [
+      {
+        "strategy": "fixed",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 4,
+        "outside_reference": 26
+      },
+      {
+        "strategy": "fixed",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 4,
+        "outside_reference": 26
+      },
+      {
+        "strategy": "fixed",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 24
+      },
+      {
+        "strategy": "fixed",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 1,
+        "outside_reference": 29
+      },
+      {
+        "strategy": "structure",
+        "variant": "vector",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 24
+      },
+      {
+        "strategy": "structure",
+        "variant": "filtered",
+        "questions": 10,
+        "hits": 6,
+        "outside_reference": 24
+      },
+      {
+        "strategy": "structure",
+        "variant": "hybrid",
+        "questions": 10,
+        "hits": 4,
+        "outside_reference": 26
+      },
+      {
+        "strategy": "structure",
+        "variant": "rewrite",
+        "questions": 10,
+        "hits": 5,
+        "outside_reference": 25
+      }
+    ]
+  }
+]

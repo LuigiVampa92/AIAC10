@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 5 · День 23</h1><article>{{ description | safe }}</article>
+<form action="{{ task.url }}/compare" method="post" data-async-task>
+<label>Порог cosine<input name="threshold" type="number" min="-1" max="1" step="0.01" value="0.3"></label>
+<label>Top-K до<input name="before" type="number" min="1" max="20" value="10"></label>
+<label>Top-K после<input name="after" type="number" min="1" max="20" value="5"></label>
+<p>Платный эксперимент: 10 переформулировок и 10 пакетов эмбеддингов (по два запроса). 80 строк сравнения: 10 вопросов × 4 варианта × 2 индекса. Ответы на вопросы не генерируются.</p>
+<button type="submit">Сравнить поиск на 10 вопросах</button>
+</form>
+<div data-request-progress hidden><progress aria-label="Сравнение поиска"></progress></div><p data-request-status role="status"></p>
+<section id="task-result">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if rag_comparison %}
+<p>Сохранено: {{ rag_comparison.saved_to }}</p>
+<p>Попадание проверяется по файлу и охвату эталонного диапазона. «Вне эталона» не означает доказанную нерелевантность — нужна ручная проверка.</p>
+<table><tr><th>Вопрос</th><th>Индекс</th><th>Вариант</th><th>Эталон найден</th><th>Вне эталона</th></tr>
+{% for row in rag_comparison.rows %}<tr><td>{{ row.question }}</td><td>{{ row.strategy }}</td><td>{{ row.variant }}</td><td>{{ 'Да' if row.hit else 'Нет' }}</td><td>{{ row.non_reference }}</td></tr>{% endfor %}</table>
+{% for row in rag_comparison.rows %}<details><summary>{{ row.question_id }} · {{ row.strategy }} · {{ row.variant }}</summary><p>Переформулировка: {{ row.rewrite }}</p>{% for chunk in row.chunks %}<details><summary>{{ chunk.chunk_id }} · {{ chunk.score }}</summary><pre style="white-space:pre-wrap">{{ chunk.text }}</pre></details>{% endfor %}</details>{% endfor %}
+{% endif %}
+</section><script src="{{ url_for('static', path='/task.js') }}" defer></script>
+{% endblock %}
