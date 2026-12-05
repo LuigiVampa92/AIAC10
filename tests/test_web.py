@@ -44,6 +44,7 @@ def test_each_day_has_page_and_separate_module(client: TestClient, week: int, da
         (4, 4): "/pipeline",
         (4, 5): "/orchestrate",
         (5, 1): "/index",
+        (5, 2): "/compare",
     }.get((week, day), "")
     assert f'action="{form_action}"' in response.text
     run = client.post(task.url, data={"prompt": "Привет"})
@@ -51,7 +52,7 @@ def test_each_day_has_page_and_separate_module(client: TestClient, week: int, da
         assert run.status_code == 422
         assert "Выберите режим" in run.text
         return
-    if (week == 4 and day in (2, 4, 5)) or (week, day) == (5, 1):
+    if (week == 4 and day in (2, 4, 5)) or (week == 5 and day in (1, 2)):
         assert run.status_code == 422
         return
     if (week == 1 and day in (2, 3, 4, 5)) or (week == 2 and day in (1, 2, 3, 4, 5)):

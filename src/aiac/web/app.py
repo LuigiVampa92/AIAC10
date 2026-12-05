@@ -37,6 +37,7 @@ from aiac.tasks.week_04 import day_03 as day_18
 from aiac.tasks.week_04 import day_04 as day_19
 from aiac.tasks.week_04 import day_05 as day_20
 from aiac.tasks.week_05 import day_01 as day_21
+from aiac.tasks.week_05 import day_02 as day_22
 
 WEB = Path(__file__).parent
 
@@ -107,6 +108,7 @@ def task_page(
     orchestration: day_20.Report | None = None,
     orchestration_scenario: day_20.Scenario = "normal",
     orchestration_mode: day_20.Mode = "automatic",
+    rag_comparison: dict[str, Any] | None = None,
     indexing: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
@@ -201,9 +203,13 @@ def task_page(
             if (task.week, task.day) == (4, 5)
             else "week_05_day_01.html"
             if (task.week, task.day) == (5, 1)
+            else "week_05_day_02.html"
+            if (task.week, task.day) == (5, 2)
             else "task.html"
         ),
         context={
+            "day_22_questions": day_22.questions() if (task.week, task.day) == (5, 2) else [],
+            "rag_comparison": rag_comparison,
             "indexing": indexing,
             "task": task,
             "mcp_report": mcp_report,
@@ -358,7 +364,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if (week, day) == (5, 1) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
+    if (week == 5 and day in (1, 2)) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -1091,3 +1097,26 @@ async def day_21_index(
         except ModelError as exc:
             return task_page(request, get_task(5, 1), settings, error=str(exc), status_code=503)
     return task_page(request, get_task(5, 1), settings, indexing=report)
+
+
+@app.post("/weeks/5/days/2/compare", response_class=HTMLResponse)
+async def day_22_compare(
+    request: Request, question: Annotated[str, Form(max_length=2000)]
+) -> HTMLResponse:
+    settings = Settings()
+    try:
+        comparison = await day_22.compare(question, settings)
+    except (OSError, ValueError):
+        return task_page(
+            request,
+            get_task(5, 2),
+            settings,
+            prompt=question,
+            error="Не удалось прочитать индекс Дня 21.",
+            status_code=409,
+        )
+    except ModelError as exc:
+        return task_page(
+            request, get_task(5, 2), settings, prompt=question, error=str(exc), status_code=503
+        )
+    return task_page(request, get_task(5, 2), settings, prompt=question, rag_comparison=comparison)

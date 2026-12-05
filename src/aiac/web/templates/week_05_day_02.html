@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 5 · День 22</h1>
+<article>{{ description | safe }}</article>
+<form action="{{ task.url }}/compare" method="post" data-async-task>
+<fieldset>
+<legend>Контрольные вопросы</legend>
+<p>Выберите вопрос, затем нажмите «Сравнить». Выбор вопроса не вызывает API; текст можно отредактировать.</p>
+<div class="day-22-question-buttons">
+{% for item in day_22_questions %}
+<button type="button" data-example-question="{{ item.question }}">{{ item.id }}. {{ item.question }}</button>
+{% endfor %}
+</div>
+</fieldset>
+<label for="question">
+Вопрос по главам I–VII</label>
+<textarea name="question" id="question" required maxlength="2000">{{ prompt }}</textarea>
+<p>Платный запуск: один эмбеддинг вопроса и два ответа модели. Индекс: структура, top-5.</p>
+<button type="submit">Сравнить с RAG и без RAG</button>
+</form>
+<div data-request-progress hidden><progress aria-label="Поиск и генерация"></progress></div>
+<p data-request-status role="status"></p>
+<section id="task-result">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if rag_comparison %}
+<p><strong>Вопрос:</strong> {{ rag_comparison.question }}</p><h2>Без RAG</h2><p>{{ rag_comparison.plain }}</p>
+<h2>С RAG</h2><p>{{ rag_comparison.rag }}</p>
+<h2>Найденные фрагменты</h2>
+{% for chunk in rag_comparison.found %}<details><summary>{{ chunk.section }} · {{ chunk.score }}</summary><p>{{ chunk.chunk_id }}</p><pre style="white-space:pre-wrap">{{ chunk.text }}</pre></details>{% endfor %}
+{% endif %}
+</section>
+<script src="{{ url_for('static', path='/task.js') }}" defer></script>
+<script src="{{ url_for('static', path='/week_05_day_02.js') }}" defer></script>
+{% endblock %}

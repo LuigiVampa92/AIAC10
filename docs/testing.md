@@ -447,3 +447,7 @@ Offline: TMPDIR="$PWD/.cache/tmp" .venv/bin/pytest tests/test_day_21.py tests/te
 Страница /weeks/5/days/1: выбрать сравнение без API; проверить индикатор,
 блокировку повторной отправки, таблицу и просмотр чанков. Платный вариант
 строит оба индекса и требует отдельного разрешения на запуск агентом.
+
+## День 22
+
+Offline: `TMPDIR="$PWD/.cache/tmp" .venv/bin/pytest tests/test_day_22.py tests/test_web.py --basetemp=.cache/pytest-day22-questions` — 49 passed. `node --check src/aiac/web/static/week_05_day_02.js` прошёл. На странице выбрать вопрос, проверить подстановку; отдельная кнопка запускает платное сравнение. Реальная серия и метрики качества пока не зафиксированы.

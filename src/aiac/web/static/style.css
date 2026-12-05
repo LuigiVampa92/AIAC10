@@ -129,3 +129,5 @@ small { display: block; color: var(--muted); }
 }
 .temperature-cards .run-card { min-width: 0; }
 .temperature-cards pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.day-22-question-buttons { display: flex; flex-wrap: wrap; gap: 12px 8px; }
