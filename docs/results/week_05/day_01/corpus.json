@@ -1,0 +1,71 @@
+{
+  "source": "https://www.lib.ru/INOOLD/DUMA/montekristo1.txt",
+  "downloaded": "2026-12-05",
+  "encoding": "KOI8-R",
+  "source_bytes": 1315009,
+  "source_sha256": "276f93db1f623e768a3518a7dfac0ed22652c327f177417d3139f60d78dc302d",
+  "detected_chapters": 57,
+  "selected_chapters": [
+    {
+      "chapter": "I",
+      "title": "МАРСЕЛЬ. ПРИБЫТИЕ",
+      "characters": 15687,
+      "words": 2435,
+      "paragraphs": 146,
+      "sha256": "7aa17e80e2a55f7e091d5692e10925530746e5ee8aafdbf0df461c224d835c73"
+    },
+    {
+      "chapter": "II",
+      "title": "ОТЕЦ И СЫН",
+      "characters": 11860,
+      "words": 1900,
+      "paragraphs": 129,
+      "sha256": "cc1f9faaec1f31439982ef542b06ea3da546a805958d869d2617df1dbc73dfae"
+    },
+    {
+      "chapter": "III",
+      "title": "КАТАЛАНЦЫ",
+      "characters": 19636,
+      "words": 3092,
+      "paragraphs": 127,
+      "sha256": "88de063da4fead88a0d4518a21c92cb17f30288c723ae6bfa471a6f283527523"
+    },
+    {
+      "chapter": "IV",
+      "title": "ЗАГОВОР",
+      "characters": 11406,
+      "words": 1790,
+      "paragraphs": 105,
+      "sha256": "c56e9b1a1093bb975ce30d728739bfda4d7389ad4a102880a0a3c2c30361c4e9"
+    },
+    {
+      "chapter": "V",
+      "title": "ОБРУЧЕНИЕ",
+      "characters": 23137,
+      "words": 3526,
+      "paragraphs": 161,
+      "sha256": "c8064c48e11ec8b9cd784602130e72cbe0b89d5fd20328ec031cca98525eb66c"
+    },
+    {
+      "chapter": "VI",
+      "title": "ПОМОЩНИК КОРОЛЕВСКОГО ПРОКУРОРА",
+      "characters": 19447,
+      "words": 2885,
+      "paragraphs": 104,
+      "sha256": "fcc0837bbf2d0bc34bcdc37a4d4d42c5d029e0052d8d9e331921f819da390571"
+    },
+    {
+      "chapter": "VII",
+      "title": "ДОПРОС",
+      "characters": 21454,
+      "words": 3301,
+      "paragraphs": 140,
+      "sha256": "3eae00ecd6aa4c52a9306d64bffe135fff53c0b31bc50d5e7379d2feb1fc6844"
+    }
+  ],
+  "selected_characters": 122633,
+  "selected_words": 18929,
+  "page_equivalent_1800_characters": 68.1,
+  "selected_sha256": "b1226b16afc0df0ae88d03b3a52afdfeb7ce92276a761f40dc5a6eba01b48db1",
+  "notes": "HTML removed; entities decoded; paragraph boundaries retained. Printed hyphenation and OCR errors retained to avoid changing quotations. Page equivalents are estimates, not printed page counts."
+}

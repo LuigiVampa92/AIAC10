@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 5 · День 21</h1>
+<article>{{ description | safe }}</article>
+<section>
+<h2>«Граф Монте-Кристо», главы I–VII</h2>
+<p>Две стратегии: по 1600 символов и по абзацам внутри главы. Структурные чанки могут превышать целевой размер, чтобы сохранить абзац. В метаданных каждого чанка сохранено название главы.</p>
+<form action="{{ task.url }}/index" method="post" data-async-task>
+<label for="embedding-model">Модель эмбеддингов (отдельно от модели чата)</label>
+<select name="embedding_model" id="embedding-model">
+<option>text-embedding-3-small</option><option>text-embedding-3-large</option>
+</select>
+<label for="index-action">Действие</label>
+<select name="action" id="index-action">
+<option value="compare">Сравнить нарезку без API</option>
+<option value="embed">Построить оба индекса — платный OpenAI API</option>
+</select>
+<p>Платный запуск: до 300 чанков, пакеты по 32, без повторов. Точная стоимость заранее не рассчитана. Требуются live, openai и ключ приложения.</p>
+<button type="submit">Запустить</button>
+</form>
+<div data-request-progress hidden><progress aria-label="Индексация"></progress></div>
+<p data-request-status role="status" aria-live="polite"></p>
+</section>
+<section id="task-result" aria-live="polite">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if indexing %}
+<h2>{{ 'Индексы с эмбеддингами сохранены' if indexing.embedding_model else 'Нарезка сохранена — эмбеддингов пока нет' }}</h2>
+<p>{{ indexing.characters }} символов · {{ indexing.saved_to }}</p>
+{% if indexing.embedding_model %}<p>{{ indexing.embedding_model }} · {{ indexing.embedding_tokens }} токенов</p>{% endif %}
+<table><thead><tr><th>Стратегия</th><th>Чанков</th><th>Мин.</th><th>Среднее</th><th>Макс.</th><th>Разрыв предложения*</th><th>Без заголовка в тексте</th></tr></thead>
+<tbody>{% for name, version in indexing.versions.items() %}<tr><td>{{ 'По фиксированному размеру' if name == 'fixed' else 'По структуре: главы и абзацы' }}</td><td>{{ version.metrics.count }}</td><td>{{ version.metrics.min }}</td><td>{{ version.metrics.mean }}</td><td>{{ version.metrics.max }}</td><td>{{ version.metrics.sentence_break_heuristic }}</td><td>{{ version.metrics.without_inline_heading }}</td></tr>{% endfor %}</tbody></table>
+<p>* Эвристика по пунктуации, требует ручной проверки. Отсутствие заголовка внутри текста не означает потерю всей информации: глава есть в метаданных. Функции, таблицы и списки для романа неприменимы.</p>
+<h2>Текст и метаданные каждого чанка</h2>
+<p>Раскройте стратегию, затем нужный фрагмент. Размеры указаны в символах. Источник и глава доступны у каждого фрагмента.</p>
+{% for name, version in indexing.versions.items() %}
+<details class="debug-panel" open>
+<summary>{{ 'Фиксированный размер' if name == 'fixed' else 'Структура: главы и абзацы' }} · {{ version.metrics.count }} чанков</summary>
+{% for chunk in version.chunks %}
+<details class="debug-panel">
+<summary>Чанк {{ loop.index }} · {{ chunk.section }} · {{ chunk.characters }} символов{% if chunk.sentence_break_heuristic %} · возможный разрыв предложения{% endif %}</summary>
+<dl>
+<dt>Источник · source</dt><dd><a href="{{ chunk.source }}">{{ chunk.source }}</a></dd>
+<dt>Название · title</dt><dd>{{ chunk.title }}</dd>
+<dt>Файл · file</dt><dd>{{ chunk.file }}</dd>
+<dt>Раздел · section</dt><dd>{{ chunk.section }}</dd>
+<dt>Идентификатор · chunk_id</dt><dd><code>{{ chunk.chunk_id }}</code></dd>
+<dt>Позиции в главе</dt><dd>{{ chunk.start }}–{{ chunk.end }} (конец не включён)</dd>
+<dt>Эмбеддинг</dt><dd>{% if chunk.embedding %}Сохранён · {{ chunk.embedding | length }} измерений{% else %}Не построен{% endif %}</dd>
+<dt>Заголовок внутри текста</dt><dd>{{ 'Есть' if chunk.section_in_text else 'Нет; название главы сохранено в метаданных' }}</dd>
+</dl>
+<h3>Текст фрагмента</h3>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere">{{ chunk.text }}</pre>
+</details>
+{% endfor %}
+</details>
+{% endfor %}
+{% endif %}
+</section>
+<script src="{{ url_for('static', path='/task.js') }}?v=2" defer></script>
+{% endblock %}

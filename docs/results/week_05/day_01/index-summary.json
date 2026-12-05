@@ -1,0 +1,43 @@
+{
+  "created_at": "2026-12-05T20:46:01.607325+00:00",
+  "target_characters": 1600,
+  "characters": 122627,
+  "embedding_model": "text-embedding-3-small",
+  "embedding_tokens": 121461,
+  "run_id": "910899604f4645f1a99692ab3c6f75cf",
+  "verified_at": "2026-12-05",
+  "versions": {
+    "fixed": {
+      "metrics": {
+        "count": 81,
+        "min": 206,
+        "max": 1600,
+        "mean": 1513.9,
+        "sentence_break_heuristic": 81,
+        "heading_detached": 0,
+        "without_inline_heading": 74,
+        "functions_tables_lists": "неприменимо к корпусу романа"
+      },
+      "embedded_chunks": 81,
+      "dimensions": [
+        1536
+      ]
+    },
+    "structure": {
+      "metrics": {
+        "count": 72,
+        "min": 1017,
+        "max": 2708,
+        "mean": 1703.2,
+        "sentence_break_heuristic": 2,
+        "heading_detached": 0,
+        "without_inline_heading": 65,
+        "functions_tables_lists": "неприменимо к корпусу романа"
+      },
+      "embedded_chunks": 72,
+      "dimensions": [
+        1536
+      ]
+    }
+  }
+}

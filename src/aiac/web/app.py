@@ -17,6 +17,7 @@ from aiac.agents.storage import HistoryError, JsonHistory
 from aiac.config import Settings
 from aiac.llm.catalog import list_models
 from aiac.llm.client import ModelError
+from aiac.llm.embeddings import embed
 from aiac.reports.markdown import render as render_report
 from aiac.tasks.registry import TASKS, Task
 from aiac.tasks.week_01 import day_02, day_03, day_04, day_05
@@ -35,6 +36,7 @@ from aiac.tasks.week_04 import day_02 as day_17
 from aiac.tasks.week_04 import day_03 as day_18
 from aiac.tasks.week_04 import day_04 as day_19
 from aiac.tasks.week_04 import day_05 as day_20
+from aiac.tasks.week_05 import day_01 as day_21
 
 WEB = Path(__file__).parent
 
@@ -105,6 +107,7 @@ def task_page(
     orchestration: day_20.Report | None = None,
     orchestration_scenario: day_20.Scenario = "normal",
     orchestration_mode: day_20.Mode = "automatic",
+    indexing: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
     memory = None
@@ -148,7 +151,13 @@ def task_page(
         except HistoryError as exc:
             error = error or str(exc)
             status_code = 409
+    if (task.week, task.day) == (5, 1) and indexing is None:
+        try:
+            indexing = day_21.latest()
+        except (OSError, ValueError):
+            error = error or "Не удалось прочитать сохранённый результат индексации."
     # Public pages show the original task; implementation reports stay in docs.
+
     document = task.document.read_text(encoding="utf-8")
     _, separator, original = document.partition("## Оригинальное условие\n")
     description = original.split("\n## ", 1)[0] if separator else "Описание пока не добавлено."
@@ -190,9 +199,12 @@ def task_page(
             if (task.week, task.day) == (4, 4)
             else "week_04_day_05.html"
             if (task.week, task.day) == (4, 5)
+            else "week_05_day_01.html"
+            if (task.week, task.day) == (5, 1)
             else "task.html"
         ),
         context={
+            "indexing": indexing,
             "task": task,
             "mcp_report": mcp_report,
             "mcp_action": mcp_action,
@@ -346,7 +358,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if week == 3 or (week == 4 and day in (2, 3, 4, 5)):
+    if (week, day) == (5, 1) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -1046,3 +1058,36 @@ async def day_10_comparison_step() -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=409)
     except ModelError as exc:
         return JSONResponse({"error": str(exc)}, status_code=503)
+
+
+_indexing_lock = asyncio.Lock()
+
+
+@app.post("/weeks/5/days/1/index", response_class=HTMLResponse)
+async def day_21_index(
+    request: Request,
+    action: Annotated[Literal["compare", "embed"], Form()],
+    embedding_model: Annotated[str, Form()] = "text-embedding-3-small",
+) -> HTMLResponse:
+    settings = Settings()
+    if _indexing_lock.locked():
+        return task_page(
+            request, get_task(5, 1), settings, error="Индексация уже выполняется.", status_code=409
+        )
+    async with _indexing_lock:
+        try:
+            report = await asyncio.to_thread(day_21.prepare)
+            if action == "embed":
+                await embed(report, settings, embedding_model)
+            report["saved_to"] = str(await asyncio.to_thread(day_21.save, report))
+        except (OSError, ValueError):
+            return task_page(
+                request,
+                get_task(5, 1),
+                settings,
+                error="Не удалось прочитать корпус или сохранить индекс.",
+                status_code=409,
+            )
+        except ModelError as exc:
+            return task_page(request, get_task(5, 1), settings, error=str(exc), status_code=503)
+    return task_page(request, get_task(5, 1), settings, indexing=report)

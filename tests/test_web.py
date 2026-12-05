@@ -39,16 +39,19 @@ def test_each_day_has_page_and_separate_module(client: TestClient, week: int, da
         assert "Фоновый сбор заказов" in response.text
         assert client.post(task.url, data={"prompt": "Привет"}).status_code == 422
         return
-    form_action = task.url + {(4, 2): "/lookup", (4, 4): "/pipeline", (4, 5): "/orchestrate"}.get(
-        (week, day), ""
-    )
+    form_action = task.url + {
+        (4, 2): "/lookup",
+        (4, 4): "/pipeline",
+        (4, 5): "/orchestrate",
+        (5, 1): "/index",
+    }.get((week, day), "")
     assert f'action="{form_action}"' in response.text
     run = client.post(task.url, data={"prompt": "Привет"})
     if (week, day) == (4, 1):
         assert run.status_code == 422
         assert "Выберите режим" in run.text
         return
-    if week == 4 and day in (2, 4, 5):
+    if (week == 4 and day in (2, 4, 5)) or (week, day) == (5, 1):
         assert run.status_code == 422
         return
     if (week == 1 and day in (2, 3, 4, 5)) or (week == 2 and day in (1, 2, 3, 4, 5)):
