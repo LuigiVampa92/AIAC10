@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Неделя 5 · День 25</h1><article>{{ description | safe }}</article>
+<form action="{{ task.url }}/chat" method="post" data-async-task>
+<label>Цель и ограничения диалога<textarea name="goal" maxlength="1000">{{ rag_chat.turns[-1].goal if rag_chat and rag_chat.turns else 'Разобраться в событиях глав I–VII' }}</textarea></label>
+<fieldset>
+<legend>Подготовленные сценарии</legend>
+<p>Проходите вопросы выбранного сценария по порядку: уточнения опираются на предыдущие ответы. Между сценариями начните новый диалог и укажите соответствующую цель. Выбор вопроса только заполняет форму.</p>
+{% for scenario in day_25_scenarios %}
+<details class="debug-panel"{% if loop.first %} open{% endif %}>
+<summary>{{ scenario.title }} · {{ scenario.messages | length }} вопросов</summary>
+<p>Цель: {{ scenario.goal }}</p>
+<div class="day-22-question-buttons">
+{% for question in scenario.messages %}
+<button type="button" data-example-question="{{ question }}">{{ loop.index }}. {{ question }}</button>
+{% endfor %}
+</div>
+</details>
+{% endfor %}
+</fieldset>
+<label for="question">Вопрос<textarea id="question" name="question"
+ maxlength="2000">{{ prompt }}</textarea></label>
+<p>На ход: восстановление вопроса, поиск по полному вопросу, до одного ответа с цитатами и дополнительный поиск по исходной реплике для сравнения. Это платные вызовы. Порог 0.30, top-5. До 30 ходов.</p>
+<button name="action" value="send" type="submit">Отправить</button>
+<button name="action" value="reset" type="submit">Новый диалог (предыдущий в архив)</button>
+</form>
+<div data-request-progress hidden><progress aria-label="Поиск и ответ"></progress></div><p data-request-status role="status"></p>
+<section id="task-result">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if rag_chat %}{% for turn in rag_chat.turns %}
+<section><h2>{{ loop.index }}. {{ turn.question }}</h2>
+<p>Полный вопрос: {{ turn.standalone_question }}</p><p>Цель: {{ turn.goal }}</p>
+<p>{{ turn.answer }}</p>
+<h3>Источники и цитаты</h3>
+{% for c in turn.citations %}<blockquote>{{ c.quote }}</blockquote><p>{{ c.source }} · {{ c.section }} · {{ c.chunk_id }} · {{ 'подтверждено' if c.verified else 'не подтверждено' }}</p>{% else %}<p>Подтверждённых цитат нет; содержательный ответ не подтверждён.</p>{% endfor %}
+{% for title, hits in [('По исходной реплике', turn.original_found), ('По полному вопросу', turn.found)] %}<details><summary>{{ title }}</summary>{% for c in hits %}<details><summary>{{ c.section }} · {{ c.score }}</summary><p>{{ c.source }} · {{ c.chunk_id }}</p><pre style="white-space:pre-wrap">{{ c.text }}</pre></details>{% endfor %}</details>{% endfor %}
+</section>{% endfor %}{% endif %}
+</section><script src="{{ url_for('static', path='/task.js') }}" defer></script>
+<script src="{{ url_for('static', path='/week_05_day_02.js') }}" defer></script>
+{% endblock %}

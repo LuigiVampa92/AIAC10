@@ -40,6 +40,7 @@ from aiac.tasks.week_05 import day_01 as day_21
 from aiac.tasks.week_05 import day_02 as day_22
 from aiac.tasks.week_05 import day_03 as day_23
 from aiac.tasks.week_05 import day_04 as day_24
+from aiac.tasks.week_05 import day_05 as day_25
 
 WEB = Path(__file__).parent
 
@@ -160,6 +161,12 @@ def task_page(
             indexing = day_21.latest()
         except (OSError, ValueError):
             error = error or "Не удалось прочитать сохранённый результат индексации."
+    rag_chat = None
+    if (task.week, task.day) == (5, 5):
+        try:
+            rag_chat = day_25.read()
+        except HistoryError as exc:
+            error = error or str(exc)
     # Public pages show the original task; implementation reports stay in docs.
 
     document = task.document.read_text(encoding="utf-8")
@@ -211,11 +218,15 @@ def task_page(
             if (task.week, task.day) == (5, 3)
             else "week_05_day_04.html"
             if (task.week, task.day) == (5, 4)
+            else "week_05_day_05.html"
+            if (task.week, task.day) == (5, 5)
             else "task.html"
         ),
         context={
             "day_22_questions": day_22.questions() if (task.week, task.day) == (5, 2) else [],
             "day_24_questions": day_24.examples() if (task.week, task.day) == (5, 4) else [],
+            "day_25_scenarios": day_25.scenarios() if (task.week, task.day) == (5, 5) else [],
+            "rag_chat": rag_chat,
             "rag_comparison": rag_comparison,
             "indexing": indexing,
             "task": task,
@@ -371,7 +382,7 @@ async def task_run(
             error="Используйте форму эксперимента этого дня.",
             status_code=422,
         )
-    if (week == 5 and day in (1, 2, 3, 4)) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
+    if (week == 5 and day in (1, 2, 3, 4, 5)) or week == 3 or (week == 4 and day in (2, 3, 4, 5)):
         return task_page(
             request, task, settings, error="Используйте страницу задания.", status_code=422
         )
@@ -1175,3 +1186,31 @@ async def day_24_answer(
             request, get_task(5, 4), settings, prompt=question, error=str(exc), status_code=503
         )
     return task_page(request, get_task(5, 4), settings, prompt=question, rag_comparison=report)
+
+
+@app.post("/weeks/5/days/5/chat", response_class=HTMLResponse)
+async def day_25_chat(
+    request: Request,
+    question: Annotated[str, Form(max_length=2000)] = "",
+    goal: Annotated[str, Form(max_length=1000)] = "Разобраться в событиях глав I–VII",
+    action: Annotated[Literal["send", "reset"], Form()] = "send",
+) -> HTMLResponse:
+    settings = Settings()
+    error = None
+    try:
+        if action == "reset":
+            day_25.reset()
+        else:
+            await day_25.turn(question, goal, settings)
+    except (ModelError, HistoryError) as exc:
+        error = str(exc)
+    except (OSError, ValueError):
+        error = "Не удалось прочитать индекс или сохранить диалог. Повтора не было."
+    return task_page(
+        request,
+        get_task(5, 5),
+        settings,
+        prompt=question,
+        error=error,
+        status_code=503 if error else 200,
+    )
